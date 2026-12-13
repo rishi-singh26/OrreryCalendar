@@ -29,8 +29,8 @@ struct AboutView: View {
     private static let appStoreID = "6808097388"
     private static let reviewURL = URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review")!
     private static let feedbackURL = URL(string: "https://letterbird.co/orrery")!
-    private static let privacyPolicyURL = URL(string: "https://orrery.rishisingh.in/privacy-policy.html")!
-    private static let termsOfServiceURL = URL(string: "https://orrery.rishisingh.in/terms-of-service.html")!
+    static let privacyPolicyURL = URL(string: "https://orrery.rishisingh.in/privacy-policy.html")!
+    static let termsOfServiceURL = URL(string: "https://orrery.rishisingh.in/terms-of-service.html")!
     static let sourceCodeURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI")!
     static let licenseURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI/blob/main/LICENSE")!
     private static let websiteURL = URL(string: "https://orrery.rishisingh.in")!

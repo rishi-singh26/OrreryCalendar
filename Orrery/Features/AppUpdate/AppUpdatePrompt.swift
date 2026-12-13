@@ -26,9 +26,11 @@ private struct AppUpdatePromptModifier: ViewModifier {
     }
 
     /// True while an update is waiting for a window and this one could take it. It turns
-    /// true again for another window if the presenting one is closed.
+    /// true again for another window if the presenting one is closed. The Welcome or
+    /// What's New sheet goes first.
     private var canClaim: Bool {
         scenePhase == .active && controller.pendingUpdate != nil && controller.presenterID == nil
+            && OnboardingController.shared.pending == nil
     }
     
     func body(content: Content) -> some View {

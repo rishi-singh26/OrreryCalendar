@@ -19,10 +19,14 @@ struct DeveloperSettingsSection: View {
             .sheet(isPresented: $showNotificationTest) {
                 NotificationTestView()
             }
+
+            AppButton("Reset Onboarding") {
+                OnboardingController.shared.reset()
+            }
         } header: {
             Text("Developer")
         } footer: {
-            Text("Launch sample in-app notifications and toasts.")
+            Text("Launch sample in-app notifications and toasts. Reset Onboarding shows the Welcome sheet again, once any open sheet or popover is closed.")
         }
     }
 }

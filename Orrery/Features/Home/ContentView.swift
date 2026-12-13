@@ -16,6 +16,7 @@ struct ContentView: View {
         // window's saved state after that content's type, so changing the type loses it.
         layout
             .appUpdatePrompt()
+            .onboardingPrompt()
     }
     
     @ViewBuilder

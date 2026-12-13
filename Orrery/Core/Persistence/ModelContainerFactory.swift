@@ -24,6 +24,12 @@ import OSLog
 enum ModelContainerFactory {
     private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Orrery", category: "ModelContainer")
     
+    /// Whether an earlier launch left its planet cache on disk. Read it before `make`,
+    /// which creates the store.
+    static var hasExistingStore: Bool {
+        FileManager.default.fileExists(atPath: cacheConfiguration(inMemory: false).url.path)
+    }
+    
     /// Builds the container with CloudKit sync for saved dates. If that fails (e.g. the
     /// CloudKit schema is rejected), falls back to the same stores without sync so the app
     /// still launches and saving keeps working locally; only a failure of the local-only
@@ -41,12 +47,7 @@ enum ModelContainerFactory {
     }
     
     private static func build(inMemory: Bool, syncSavedSnapshots: Bool) throws -> ModelContainer {
-        let cache = ModelConfiguration(
-            "PlanetCache",
-            schema: Schema([PlanetDataStore.self]),
-            isStoredInMemoryOnly: inMemory,
-            cloudKitDatabase: .none
-        )
+        let cache = cacheConfiguration(inMemory: inMemory)
         let saved = ModelConfiguration(
             "SavedSnapshots",
             schema: Schema([SavedSnapshot.self]),
@@ -56,6 +57,15 @@ enum ModelContainerFactory {
         return try ModelContainer(
             for: Schema([PlanetDataStore.self, SavedSnapshot.self]),
             configurations: [cache, saved]
+        )
+    }
+    
+    private static func cacheConfiguration(inMemory: Bool) -> ModelConfiguration {
+        ModelConfiguration(
+            "PlanetCache",
+            schema: Schema([PlanetDataStore.self]),
+            isStoredInMemoryOnly: inMemory,
+            cloudKitDatabase: .none
         )
     }
 }

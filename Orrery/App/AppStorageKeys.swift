@@ -24,4 +24,5 @@ enum AppStorageKeys {
     static let autoUpdateCheck = "autoUpdateCheck"
     static let dismissedUpdateVersion = "dismissedUpdateVersion"
     static let dismissedUpdateDate = "dismissedUpdateDate"
+    static let lastSeenOnboardingVersion = "lastSeenOnboardingVersion"
 }

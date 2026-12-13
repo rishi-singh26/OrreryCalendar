@@ -17,6 +17,11 @@ struct OrreryApp: App {
     @State private var dataController: DataController
     
     init() {
+        // Before the container is made, which creates the store this looks for.
+        if !Self.isHostingUnitTests {
+            OnboardingController.shared.prepare(isExistingInstall: ModelContainerFactory.hasExistingStore)
+        }
+        
         let container: ModelContainer
         do {
             container = try ModelContainerFactory.make()
@@ -25,6 +30,15 @@ struct OrreryApp: App {
         }
         self.modelContainer = container
         _dataController = State(initialValue: DataController(modelContainer: container))
+    }
+    
+    /// Unit tests run inside the app, where a sheet over its window upsets the window tests.
+    private static var isHostingUnitTests: Bool {
+#if DEBUG
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#else
+        false
+#endif
     }
     
     var body: some Scene {
