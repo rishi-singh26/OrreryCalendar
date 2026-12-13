@@ -126,6 +126,14 @@ struct USDZRenderView: View {
                     scaleAtGestureStart = nil
                 }
         )
+#if os(macOS)
+        // A trackpad pinch doesn't reliably reach the gesture above on macOS.
+        .background(TrackpadPinchReader { magnification in
+            cancelResetAnimationIfNeeded()
+            userScale = min(max(userScale * Float(1 + magnification), minUserScale), maxUserScale)
+            applyScale()
+        })
+#endif
     }
     
     /// The camera and lights the model is drawn with, on screen and on the share card.
@@ -246,6 +254,55 @@ struct USDZRenderView: View {
         modelEntity?.stopAllAnimations()
     }
 }
+
+#if os(macOS)
+/// Reports trackpad pinches made over this view, taken from the app's event stream before
+/// any window or view receives them.
+private struct TrackpadPinchReader: NSViewRepresentable {
+    /// Called with each event's change in magnification.
+    let onPinch: (CGFloat) -> Void
+    
+    func makeNSView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.onPinch = onPinch
+        return view
+    }
+    
+    func updateNSView(_ nsView: ReaderView, context: Context) {
+        nsView.onPinch = onPinch
+    }
+    
+    final class ReaderView: NSView {
+        var onPinch: ((CGFloat) -> Void)?
+        private var monitor: Any?
+        
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self else { return event }
+                    return self.handle(event)
+                }
+            }
+        }
+        
+        /// Returns `nil` for a pinch over this view, so nothing else acts on it too.
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            guard let window, let source = event.window,
+                  // The window itself, or the notification overlay covering it. Not a sheet.
+                  source === window || source.parent === window
+            else { return event }
+            let point = convert(window.convertPoint(fromScreen: source.convertPoint(toScreen: event.locationInWindow)), from: nil)
+            guard bounds.contains(point) else { return event }
+            onPinch?(event.magnification)
+            return nil
+        }
+    }
+}
+#endif
 
 fileprivate struct EarthDemo: View {
     var body: some View {

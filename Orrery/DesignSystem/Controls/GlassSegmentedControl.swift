@@ -31,6 +31,15 @@ struct GlassSegmentedControl: View {
         GeometryReader {
             let containerSize = $0.size
             let activeSize = tabs[activeIndex ?? 0].viewSize
+            // Half the width of empty space at each end lets the first and last tabs
+            // reach the center. A macOS `ScrollView` with content insets gets no clicks,
+            // so there it's padding inside the content instead.
+            let endSpace = containerSize.width / 2
+#if os(macOS)
+            let (contentPadding, inset) = (endSpace, CGFloat.zero)
+#else
+            let (contentPadding, inset) = (CGFloat.zero, endSpace)
+#endif
             
             // ScrollView
             ScrollView(.horizontal) {
@@ -83,7 +92,7 @@ struct GlassSegmentedControl: View {
                         let midx = proxy.frame(in: .scrollView).midX
                         
                         return content
-                            .offset(x: -midx)
+                            .offset(x: contentPadding - midx)
                     }
                 }
                 // Optional Cirremt Item Highlight with tint color
@@ -101,19 +110,21 @@ struct GlassSegmentedControl: View {
                                 let midx = proxy.frame(in: .scrollView).midX
                                 
                                 return content
-                                    .offset(x: -midx)
+                                    .offset(x: contentPadding - midx)
                             }
                     }
-                    .allowsHitTesting(scrollPhase != .animating)
+                    // Decorative: clicks and taps belong to the labels underneath.
+                    .allowsHitTesting(false)
                 }
                 .animation(
                     .interactiveSpring(response: 0.35, dampingFraction: 0.3, blendDuration: 0.4),
                     value: activeIndex
                 )
+                .padding(.horizontal, contentPadding)
             }
             .scrollIndicators(.hidden)
             // Starting and ending at center
-            .safeAreaPadding(.horizontal, (containerSize.width / 2))
+            .safeAreaPadding(.horizontal, inset)
             .scrollTargetBehavior(CustomScrollTarget(snapPoints: cachedSnapPoints))
             .scrollPosition($scrollPosition, anchor: .center)
             .onScrollGeometryChange(for: CGFloat.self) {
