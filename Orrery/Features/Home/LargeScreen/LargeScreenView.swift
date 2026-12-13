@@ -127,6 +127,7 @@ struct LargeScreenView: View {
         // opened after it's already ready never sees these values change, so it must
         // seed its selection and range thresholds from the current values on mount.
         .environment(\.userInteractionHandler, UserInteractionHandler(owner: viewModel) { [viewModel] in viewModel.autoPlayInteractionOccurred() })
+        .sheet(item: $viewModel.orreryShareRequest) { ShareCardSheet(request: $0) }
         .contentLifecycle(viewModel: viewModel, observing: .includingCurrentState)
         .extendRangeToast(viewModel: viewModel) { presentSettings() }
     }
@@ -137,7 +138,8 @@ struct LargeScreenView: View {
             LargeScreenPlanetsPage(
                 date: usesPlanetDate ? dataController.clampedDate(planetDate) : viewModel.selectedDate,
                 theme: theme,
-                isCompact: isCompact
+                isCompact: isCompact,
+                shareTrigger: viewModel.planetShareTrigger
             )
             .transition(viewModel.effectiveTransition(reduceMotion: reduceMotion))
         } else {

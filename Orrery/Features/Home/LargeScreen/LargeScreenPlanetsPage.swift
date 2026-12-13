@@ -15,7 +15,11 @@ struct LargeScreenPlanetsPage: View {
     let date: Date
     let theme: ThemeColors
     let isCompact: Bool
+    /// `viewModel.planetShareTrigger`: a change means the toolbar's Share was tapped.
+    let shareTrigger: Int
     
+    @State private var pose = PlanetModelPose()
+    @State private var shareRequest: PlanetShareRequest?
     @State private var isSpinning = true
     @State private var resetTrigger = 0
     @State private var tabs: [GlassSegmentedControl.Tab] = PlanetConfig.all.map { .init(title: $0.displayName) }
@@ -50,13 +54,23 @@ struct LargeScreenPlanetsPage: View {
             
             planetPicker
         }
+        .onChange(of: shareTrigger) { _, _ in
+            shareRequest = PlanetShareRequest(
+                planet: planet,
+                date: date,
+                value: dataController.snapshot(for: date)?.planetValue(named: planet.name),
+                colorScheme: colorScheme,
+                pose: pose
+            )
+        }
+        .sheet(item: $shareRequest) { ShareCardSheet(request: $0) }
     }
     
     private var modelCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
-                    LargeScreenSectionLabel(text: tagline, theme: theme)
+                    LargeScreenSectionLabel(text: planet.tagline, theme: theme)
                     Text(planet.displayName)
                         .font(.system(size: 48, weight: .bold))
                         .foregroundStyle(theme.ink)
@@ -83,7 +97,7 @@ struct LargeScreenPlanetsPage: View {
                 .accessibilityLabel(isSpinning ? "Stop rotation" : "Rotate")
             }
             
-            USDZRenderView(name: planet.displayName, isPlaying: isSpinning, resetTrigger: resetTrigger)
+            USDZRenderView(name: planet.displayName, isPlaying: isSpinning, resetTrigger: resetTrigger, pose: pose)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             
             HStack(spacing: 10) {
@@ -141,21 +155,10 @@ struct LargeScreenPlanetsPage: View {
         }
     }
     
-    /// The provider's rows, with the longitude, light travel time and radius the large
-    /// screen also shows placed after the distance from the Sun.
     private var measurements: [PlanetMeasurement] {
-        var rows = PlanetMeasurementsProvider.measurements(for: planet, on: date)
-        var extra: [PlanetMeasurement] = []
-        if let value = dataController.snapshot(for: date)?.planetValue(named: planet.name) {
-            extra.append(PlanetMeasurement(id: "longitude", label: "Ecliptic Longitude", value: String(format: "%.1f°", value.angleDeg)))
-            // Light takes 8.317 minutes to travel 1 AU.
-            extra.append(PlanetMeasurement(id: "light-time", label: "Sunlight Travel Time", value: String(format: "%.1f min", value.distanceAU * 8.317)))
-        }
-        extra.append(PlanetMeasurement(id: "radius", label: "Mean Radius", value: "\(meanRadiusKm.formatted()) km"))
-        
-        let insertionIndex = rows.firstIndex { $0.id == "distance-sun" }.map { $0 + 1 } ?? rows.endIndex
-        rows.insert(contentsOf: extra, at: insertionIndex)
-        return rows
+        PlanetMeasurementsProvider.detailedMeasurements(
+            for: planet, on: date, value: dataController.snapshot(for: date)?.planetValue(named: planet.name)
+        )
     }
     
     private var planetPicker: some View {
@@ -167,31 +170,5 @@ struct LargeScreenPlanetsPage: View {
         .clipShape(.capsule)
         .padding(5)
         .glassOrSurface(in: .capsule)
-    }
-    
-    private var tagline: String {
-        switch planet.name {
-        case "mercury": "Closest to the Sun"
-        case "venus": "Wrapped in cloud"
-        case "earth": "Home"
-        case "mars": "The red planet"
-        case "jupiter": "The largest planet"
-        case "saturn": "The ringed giant"
-        case "uranus": "The tilted ice giant"
-        default: "The farthest planet"
-        }
-    }
-    
-    private var meanRadiusKm: Int {
-        switch planet.name {
-        case "mercury": 2_440
-        case "venus": 6_052
-        case "earth": 6_371
-        case "mars": 3_390
-        case "jupiter": 69_911
-        case "saturn": 58_232
-        case "uranus": 25_362
-        default: 24_622
-        }
     }
 }

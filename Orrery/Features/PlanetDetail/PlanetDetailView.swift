@@ -21,12 +21,17 @@ struct PlanetDetailView: View {
     /// Set when drawn on glass: the measurement rows get no background, so it shows
     /// through, and fixed side margins, which the list otherwise drops beside a toolbar.
     private let isOnGlass: Bool
+    /// Off where a toolbar already has a Share button, which bumps `shareTrigger` instead.
+    private let showsShareButton: Bool
+    private let shareTrigger: Int
     
     @Environment(DataController.self) private var dataController
     @Environment(\.colorScheme) private var colorScheme
     
     @State private var isPlaying: Bool = true
     @State private var resetTrigger: Int = 0
+    @State private var pose = PlanetModelPose()
+    @State private var shareRequest: PlanetShareRequest?
     @AppStorage(AppStorageKeys.selectedPlanetIndex) private var selectedPlanetIndex: Int = 2
     @State private var tabs: [GlassSegmentedControl.Tab] = PlanetConfig.all.map { .init(title: $0.displayName) }
     
@@ -40,9 +45,11 @@ struct PlanetDetailView: View {
     /// on every reopen.
     @State private var localDate: Date
     
-    init(selectedDate: Binding<Date>, theme: ThemeColors, onClose: @escaping () -> Void, modelHeightFraction: CGFloat? = nil, isOnGlass: Bool = false) {
+    init(selectedDate: Binding<Date>, theme: ThemeColors, onClose: @escaping () -> Void, modelHeightFraction: CGFloat? = nil, isOnGlass: Bool = false, showsShareButton: Bool = true, shareTrigger: Int = 0) {
         self.modelHeightFraction = modelHeightFraction
         self.isOnGlass = isOnGlass
+        self.showsShareButton = showsShareButton
+        self.shareTrigger = shareTrigger
         self._selectedDate = selectedDate
         self.theme = theme
         self.onClose = onClose
@@ -83,7 +90,7 @@ struct PlanetDetailView: View {
             let layout: AnyLayout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             
             layout {
-                USDZRenderView(name: planetName, isPlaying: isPlaying, resetTrigger: resetTrigger)
+                USDZRenderView(name: planetName, isPlaying: isPlaying, resetTrigger: resetTrigger, pose: pose)
                     .frame(height: isWide ? nil : modelHeightFraction.map { proxy.size.height * $0 } ?? 400)
                 
                 Divider()
@@ -126,9 +133,21 @@ struct PlanetDetailView: View {
             .overlay(alignment: .topLeading) {
                 let font: Font = DeviceType.isIphone ? .subheadline : .title
                 HStack {
+                    // Shrinks rather than wraps: the buttons leave little room on a narrow iPhone.
                     SelectedDateTitleText(date: effectiveDate, font: font.bold().monospaced())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     
                     Spacer()
+                    
+                    if showsShareButton {
+                        GlassButton(systemName: "square.and.arrow.up", size: 45) {
+                            share()
+                        }
+                        .disabled(!dataController.isReady)
+                        .help("Share This Planet")
+                        .accessibilityLabel("Share")
+                    }
                     
                     GlassButton(systemName: "arrow.counterclockwise", size: 45) {
                         resetTrigger += 1
@@ -147,6 +166,8 @@ struct PlanetDetailView: View {
                 .padding()
             }
         }
+        .onChange(of: shareTrigger) { _, _ in share() }
+        .sheet(item: $shareRequest) { ShareCardSheet(request: $0) }
         // `localDate` isn't routed through the caller's clamping, so keep it inside
         // the cached range if that range changes underneath it.
         .onChange(of: dataController.startDate) { _, _ in
@@ -155,6 +176,16 @@ struct PlanetDetailView: View {
         .onChange(of: dataController.endDate) { _, _ in
             localDate = dataController.clampedDate(localDate)
         }
+    }
+    
+    private func share() {
+        shareRequest = PlanetShareRequest(
+            planet: selectedPlanet,
+            date: effectiveDate,
+            value: dataController.snapshot(for: effectiveDate)?.planetValue(named: selectedPlanet.name),
+            colorScheme: colorScheme,
+            pose: pose
+        )
     }
     
     @ViewBuilder

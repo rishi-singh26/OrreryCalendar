@@ -107,14 +107,18 @@ struct LargeScreenToolbar: ToolbarContent {
         .help("Show Saved Views")
     }
     
-    @ViewBuilder
     private var shareButton: some View {
-        if let snapshot {
-            PolaroidShareButton(
-                snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-            )
-            .help("Share This View")
+        AppButton("Share", systemImage: "square.and.arrow.up") {
+            if viewModel.showPlanetsView {
+                viewModel.planetShareTrigger += 1
+            } else if let snapshot {
+                viewModel.orreryShareRequest = OrreryShareRequest(
+                    snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
+                )
+            }
         }
+        .disabled(snapshot == nil)
+        .help(viewModel.showPlanetsView ? "Share This Planet" : "Share This View")
     }
     
     private var settingsButton: some View {

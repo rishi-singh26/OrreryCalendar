@@ -3,8 +3,8 @@
 //  Orrery
 //
 //  Saved dates list (spec §7): most recent first, swipe-to-delete, per-row share via
-//  the same `PolaroidShareButton` used for the current date. Tapping a row jumps the
-//  main timeline to that date.
+//  the same `OrreryShareRequest` and preview sheet as the current date. Tapping a row
+//  jumps the main timeline to that date.
 //
 
 import SwiftUI
@@ -23,6 +23,10 @@ struct SavedListView: View {
     /// Jumps the main timeline to `Date` and dismisses this list.
     let onJumpToDate: (Date) -> Void
     
+    /// Presented from here rather than by the screen view, which may already be
+    /// presenting this list.
+    @State private var shareRequest: OrreryShareRequest?
+    
     var body: some View {
         ThemeReader { theme, colorScheme in
             List {
@@ -40,6 +44,7 @@ struct SavedListView: View {
                     }
                 }
             }
+            .sheet(item: $shareRequest) { ShareCardSheet(request: $0) }
         }
     }
     
@@ -78,9 +83,9 @@ struct SavedListView: View {
         .disabled(!isInCachedRange)
         .opacity(isInCachedRange ? 1 : 0.5)
         .contextMenu(menuItems: {
-            PolaroidShareButton(
-                snapshot: entry.daySnapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-            )
+            AppButton("Share", systemImage: "square.and.arrow.up") {
+                share(entry, colorScheme: colorScheme)
+            }
             
             Divider()
             
@@ -99,12 +104,18 @@ struct SavedListView: View {
             }
         }
         .swipeActions(edge: .leading) {
-            PolaroidShareButton(
-                snapshot: entry.daySnapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-            )
+            AppButton("Share", systemImage: "square.and.arrow.up") {
+                share(entry, colorScheme: colorScheme)
+            }
             .labelStyle(.iconOnly)
             .tint(theme.brassDim)
         }
 #endif
+    }
+    
+    private func share(_ entry: SavedSnapshot, colorScheme: ColorScheme) {
+        shareRequest = OrreryShareRequest(
+            snapshot: entry.daySnapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
+        )
     }
 }

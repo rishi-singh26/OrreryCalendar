@@ -9,6 +9,13 @@ import SwiftUI
 import RealityKit
 import Combine
 
+/// How the model is currently turned and zoomed, for the share card. Deliberately not
+/// observable: it changes every frame while the model spins, and is only read on demand.
+final class PlanetModelPose {
+    var orientation = simd_quatf(angle: 0, axis: [0, 1, 0])
+    var userScale: Float = 1.0
+}
+
 struct USDZRenderView: View {
     var name: String
     var isPlaying: Bool = true
@@ -16,6 +23,8 @@ struct USDZRenderView: View {
     /// and zoom, undoing whatever the drag-to-rotate and pinch-to-zoom
     /// gestures below have accumulated.
     var resetTrigger: Int = 0
+    /// Kept in step with the model's orientation and zoom.
+    var pose: PlanetModelPose? = nil
     @State var rootEntity = Entity()
     @State var modelEntity: Entity?
     @State var baseScale: Float = 1.0
@@ -46,36 +55,25 @@ struct USDZRenderView: View {
     static let timer = Timer.publish(every: 1.0/60.0, on: .main, in: .common).autoconnect()
     
     // Fixed camera parameters — tweak these two to change zoom/margin.
-    let cameraFOVDegrees: Float = 28
-    let cameraDistance: Float = 0.32
+    static let cameraFOVDegrees: Float = 28
+    static let cameraDistance: Float = 0.32
     
     var body: some View {
         RealityView { content in
             // Opt out of the tightly-fit "automatic" camera and take control.
             content.camera = .virtual
             
-            let camera = PerspectiveCamera()
-            camera.camera.fieldOfViewInDegrees = cameraFOVDegrees
-            camera.look(at: [0, 0, 0], from: [0, 0, cameraDistance], relativeTo: nil)
-            content.add(camera)
-            
-            // A virtual camera opts out of the AR session, so RealityKit no
-            // longer supplies automatic environment lighting. Without lights,
-            // the USDZ's PBR materials render black. Add explicit lights.
-            let keyLight = DirectionalLight()
-            keyLight.light.intensity = 5000
-            keyLight.look(at: [0, 0, 0], from: [1, 1, 1], relativeTo: nil)
-            content.add(keyLight)
-            
-            let fillLight = DirectionalLight()
-            fillLight.light.intensity = 2000
-            fillLight.look(at: [0, 0, 0], from: [-1, 0.5, 0.5], relativeTo: nil)
-            content.add(fillLight)
+            let rig = Self.makeCameraAndLights()
+            content.add(rig.camera)
+            rig.lights.forEach { content.add($0) }
             
             // Add a persistent root so the model can be swapped out when the
             // selected planet changes without tearing down camera and lights.
             content.add(rootEntity)
         }
+        // The large screen recreates this view across the compact width, while the
+        // pose's owner lives on.
+        .onAppear(perform: syncPose)
         .task(id: name) {
             await loadModel(named: name)
         }
@@ -130,34 +128,66 @@ struct USDZRenderView: View {
         )
     }
     
+    /// The camera and lights the model is drawn with, on screen and on the share card.
+    static func makeCameraAndLights() -> (camera: Entity, lights: [Entity]) {
+        let camera = PerspectiveCamera()
+        camera.camera.fieldOfViewInDegrees = cameraFOVDegrees
+        camera.look(at: [0, 0, 0], from: [0, 0, cameraDistance], relativeTo: nil)
+        
+        // A virtual camera opts out of the AR session and its lighting, so the
+        // USDZ's PBR materials need explicit lights.
+        let keyLight = DirectionalLight()
+        keyLight.light.intensity = 5000
+        keyLight.look(at: [0, 0, 0], from: [1, 1, 1], relativeTo: nil)
+        
+        let fillLight = DirectionalLight()
+        fillLight.light.intensity = 2000
+        fillLight.look(at: [0, 0, 0], from: [-1, 0.5, 0.5], relativeTo: nil)
+        
+        return (camera, [keyLight, fillLight])
+    }
+    
+    /// Loads the named model into a container centered on the origin. Multiply
+    /// `baseScale` by the user's zoom to get the container's scale.
+    static func loadContainer(named name: String) async throws -> (container: Entity, baseScale: Float) {
+        let loaded = try await Entity(named: name)
+        let bounds = loaded.visualBounds(relativeTo: nil)
+        let radius = max(bounds.boundingRadius, 0.0001)
+        let targetRadius: Float = 0.08
+        
+        // The USDZ's geometry can be offset from its local origin. Wrap
+        // it in a pivot container and shift the model so its visual
+        // center sits on the origin — otherwise scaling flings it off
+        // screen, and rotation would orbit rather than spin in place.
+        loaded.position = -bounds.center
+        let container = Entity()
+        container.addChild(loaded)
+        return (container, targetRadius / radius)
+    }
+    
     private func loadModel(named name: String) async {
         do {
-            let loaded = try await Entity(named: name)
-            let bounds = loaded.visualBounds(relativeTo: nil)
-            let radius = max(bounds.boundingRadius, 0.0001)
-            let targetRadius: Float = 0.08
-            baseScale = targetRadius / radius
-            
-            // The USDZ's geometry can be offset from its local origin. Wrap
-            // it in a pivot container and shift the model so its visual
-            // center sits on the origin — otherwise scaling flings it off
-            // screen, and rotation would orbit rather than spin in place.
-            loaded.position = -bounds.center
-            let container = Entity()
-            container.addChild(loaded)
-            container.transform.scale = SIMD3(repeating: baseScale * userScale)
-            container.transform.rotation = orientation
+            let model = try await Self.loadContainer(named: name)
+            baseScale = model.baseScale
+            model.container.transform.scale = SIMD3(repeating: baseScale * userScale)
+            model.container.transform.rotation = orientation
             
             // Swap the previous planet's model out of the shared root.
             rootEntity.children.removeAll()
-            rootEntity.addChild(container)
-            modelEntity = container
+            rootEntity.addChild(model.container)
+            modelEntity = model.container
         } catch {
             print("Failed to load entity:", error)
         }
     }
     
+    private func syncPose() {
+        pose?.orientation = orientation
+        pose?.userScale = userScale
+    }
+    
     private func applyRotation() {
+        syncPose()
         guard let entity = modelEntity else { return }
         // Only update rotation here. Scale is set once at load time; resetting
         // it every frame from `@State` risks reading a stale value and blowing
@@ -166,6 +196,7 @@ struct USDZRenderView: View {
     }
     
     private func applyScale() {
+        syncPose()
         guard let entity = modelEntity else { return }
         entity.transform.scale = SIMD3(repeating: baseScale * userScale)
     }
@@ -178,6 +209,7 @@ struct USDZRenderView: View {
         scaleAtGestureStart = nil
         orientation = simd_quatf(angle: 0, axis: [0, 1, 0])
         userScale = 1.0
+        syncPose()
         
         // SwiftUI's `withAnimation` has no effect on RealityKit entities — they
         // need to be told to animate directly via `move(to:)`. `applyRotation`/

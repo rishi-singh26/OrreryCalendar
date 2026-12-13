@@ -10,12 +10,6 @@
 //
 
 import SwiftUI
-import UniformTypeIdentifiers
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 struct PolaroidShareView: View {
     let snapshot: DaySnapshot
@@ -58,52 +52,33 @@ struct PolaroidShareView: View {
     }
 }
 
-/// Everything needed to render the polaroid, exported as a `.png` only when the share
-/// sheet actually asks for the data — i.e. after the user taps Share — so nothing is
-/// rendered while the date is merely being scrubbed or changed.
-///
-/// The PNG bytes are handed over directly via `DataRepresentation` rather than as a
-/// `URL`, a `FileRepresentation` promise, or a SwiftUI `Image`: plain `URL` exports as a
-/// generic file reference rather than typed image data, several third-party share
-/// extensions (WhatsApp among them) fail to resolve a file promise, and `Image`'s
-/// `Transferable` conformance re-renders at display size, losing the extra pixel
-/// density from `renderer.scale`. Raw `Data` is typed as an image, needs no file
-/// promise, and preserves the exact pixels the renderer produced.
-struct PolaroidShareItem: Transferable {
+/// The polaroid for one date, as `ShareCardSheet` draws it. The same request backs both
+/// "share the currently viewed date" and "share a saved list entry" — spec §7's explicit
+/// requirement that both flows share one render path.
+struct OrreryShareRequest: ShareCardRequest {
+    let id = UUID()
     let snapshot: DaySnapshot
     let showOrbits: Bool
     let showLabels: Bool
     let showSunHalo: Bool
     let colorScheme: ColorScheme
 
-    private enum ExportError: Error {
-        case renderFailed
+    var title: String {
+        SelectedDateTitleText.string(from: snapshot.date)
     }
 
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .png) { item in
-            // `ImageRenderer` must run on the main actor.
-            guard let data = await item.renderPNGData() else { throw ExportError.renderFailed }
-            return data
-        }
-        .suggestedFileName { "OrreryCalendar-\(fileNameDateFormatter.string(from: $0.snapshot.date))" }
+    var fileName: String {
+        "OrreryCalendar-\(Self.fileNameDateFormatter.string(from: snapshot.date))"
     }
 
-    /// Renders `PolaroidShareView` off-screen at 3× and encodes it as PNG.
-    @MainActor
-    private func renderPNGData() -> Data? {
+    /// Renders `PolaroidShareView` off-screen.
+    func render() async -> CGImage? {
         let content = PolaroidShareView(
             snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
         )
         let renderer = ImageRenderer(content: content)
-        renderer.scale = 3
-        guard let cgImage = renderer.cgImage else { return nil }
-
-        #if os(macOS)
-        return NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
-        #else
-        return UIImage(cgImage: cgImage, scale: renderer.scale, orientation: .up).pngData()
-        #endif
+        renderer.scale = ShareCard.scale
+        return renderer.cgImage
     }
 
     /// `yyyy-MM-dd`, fixed to UTC/POSIX like `SelectedDateTitleText`'s formatter — a
@@ -116,40 +91,4 @@ struct PolaroidShareItem: Transferable {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         return formatter
     }()
-}
-
-/// Offers `PolaroidShareView` via `ShareLink`. The same button backs both "share the
-/// currently viewed date" and "share a saved list entry" — spec §7's explicit
-/// requirement that both flows share one render path. The render itself is deferred
-/// until the share sheet requests the data (see `PolaroidShareItem`), so this view does
-/// no work when its inputs change.
-struct PolaroidShareButton: View {
-    @Environment(\.userInteractionHandler) private var userInteractionHandler
-    @State private var tapCount = 0
-    let snapshot: DaySnapshot
-    let showOrbits: Bool
-    let showLabels: Bool
-    let showSunHalo: Bool
-    let colorScheme: ColorScheme
-    
-    var body: some View {
-        ShareLink(
-            item: PolaroidShareItem(
-                snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-            ),
-            preview: SharePreview(captionText)
-        ) {
-            Label("Share", systemImage: "square.and.arrow.up")
-        }
-        // `ShareLink` isn't a `Button`, so it gets its haptic and Auto Play pause here.
-        .simultaneousGesture(TapGesture().onEnded {
-            tapCount += 1
-            userInteractionHandler()
-        })
-        .clickHapticTick(tapCount)
-    }
-    
-    private var captionText: String {
-        SelectedDateTitleText.string(from: snapshot.date)
-    }
 }

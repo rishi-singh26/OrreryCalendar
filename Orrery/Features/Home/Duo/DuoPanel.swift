@@ -136,7 +136,9 @@ struct DuoPanel: View {
                 theme: theme,
                 onClose: close,
                 modelHeightFraction: 0.45,
-                isOnGlass: true
+                isOnGlass: true,
+                showsShareButton: false,
+                shareTrigger: viewModel.planetShareTrigger
             )
             .transition(viewModel.effectiveTransition(reduceMotion: reduceMotion))
         case .savedItems:

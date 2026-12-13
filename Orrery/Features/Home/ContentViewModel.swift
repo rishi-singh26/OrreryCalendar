@@ -28,6 +28,11 @@ enum ControlPresentationState: Identifiable {
 final class ContentViewModel {
     var selectedDate = UTCDay.todayAsUTCMidnight()
     var justSaved = false
+    /// Bumped by a toolbar's Share button while a planet is shown. The planet view reacts,
+    /// since it holds the model's pose and the date it's showing.
+    var planetShareTrigger = 0
+    /// The orrery card a toolbar's Share button asked for; the screen view presents it.
+    var orreryShareRequest: OrreryShareRequest?
     @ObservationIgnored private var justSavedResetTask: Task<Void, Never>?
     
     let animation: Animation = .spring(duration: 0.3)

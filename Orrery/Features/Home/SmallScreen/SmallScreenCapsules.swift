@@ -95,16 +95,16 @@ struct SmallScreenButtonsCapsule: View {
             Divider()
                 .frame(height: 25)
             
-            if let snapshot {
-                PolaroidShareButton(
+            AppButton("Share", systemImage: "square.and.arrow.up") {
+                guard let snapshot else { return }
+                viewModel.orreryShareRequest = OrreryShareRequest(
                     snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
                 )
-                .labelStyle(.iconOnly)
-                .help("Share This View")
-                .foregroundStyle(.primary)
-            } else {
-                Image(systemName: "square.and.arrow.up")
             }
+            .labelStyle(.iconOnly)
+            .disabled(snapshot == nil)
+            .help("Share This View")
+            .foregroundStyle(.primary)
             
             AppButton {
                 withAnimation(animation) {
