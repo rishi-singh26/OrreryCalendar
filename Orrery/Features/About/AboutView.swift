@@ -79,6 +79,7 @@ struct AboutView: View {
                             .accessibilityAddTraits(.isHeader)
                         Text("v\(AppUpdateController.shared.currentVersion ?? "unknown")")
                             .font(.callout)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

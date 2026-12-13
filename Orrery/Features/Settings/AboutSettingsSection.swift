@@ -25,6 +25,11 @@ struct AboutSettingsSection: View {
             } label: {
                 Label("About Orrery", systemImage: "info.circle")
             }
+#if os(macOS)
+            // `.link` always draws in the system link color, ignoring the app's accent.
+            .buttonStyle(.borderless)
+            .pointerStyle(.link)
+#endif
 #if os(iOS)
             .sheet(isPresented: $showAbout) {
                 AboutView()

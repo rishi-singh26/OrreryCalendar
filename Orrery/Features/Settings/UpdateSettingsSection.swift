@@ -28,6 +28,11 @@ struct UpdateSettingsSection: View {
                 Label("Check for Updates", systemImage: "arrow.2.circlepath")
             }
             .disabled(isCheckingForUpdate)
+#if os(macOS)
+            // `.link` always draws in the system link color, ignoring the app's accent.
+            .buttonStyle(.borderless)
+            .pointerStyle(.link)
+#endif
         } header: {
             Text("Updates")
         } footer: {
