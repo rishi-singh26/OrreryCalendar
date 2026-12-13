@@ -4,7 +4,8 @@
 //
 //  Third-party notices, opened from About: a sheet on iOS and iPadOS, its own window
 //  on macOS. Laid out like `AppUpdateView`.
-//  Keep the version and license in step with `NOTICES.md` and `AstronomyEngine/LICENSE`.
+//  Keep the version, license and model credits in step with `NOTICES.md`,
+//  `AstronomyEngine/LICENSE` and the website's acknowledgements page.
 //
 
 import SwiftUI
@@ -22,6 +23,26 @@ struct AcknowledgementsView: View {
     @AppStorage(AppStorageKeys.appearanceMode) private var appearanceMode: AppearanceMode = .system
 
     private static let astronomyEngineURL = URL(string: "https://github.com/cosinekitty/astronomy")!
+
+    private struct ModelCredit: Identifiable {
+        let planet: String
+        /// Markdown: the model's title linked to its page, then the author and licence.
+        let credit: LocalizedStringKey
+        var id: String { planet }
+    }
+
+    private static let nasa = "NASA Visualization Technology Applications and Development (VTAD)"
+
+    private static let modelCredits: [ModelCredit] = [
+        ModelCredit(planet: "Mercury", credit: "[“Mercury enhanced color”](https://sketchfab.com/3d-models/mercury-enhanced-color-5931d130a5204419b3323dd41f3506b1) by kongle, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)"),
+        ModelCredit(planet: "Venus", credit: "[“Venus”](https://sketchfab.com/3d-models/venus-d497ce25553447f3b7b679110c85cfa1) by Akshat, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"),
+        ModelCredit(planet: "Earth", credit: "[“Earth”](https://sketchfab.com/3d-models/earth-41fc80d85dfd480281f21b74b2de2faa) by Akshat, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"),
+        ModelCredit(planet: "Mars", credit: "[“Planet Mars - NASA Mars Landing 2021”](https://sketchfab.com/3d-models/planet-mars-nasa-mars-landing-2021-f735027736264c41b980193ee0aaf651) by Thomas Flynn, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)"),
+        ModelCredit(planet: "Jupiter", credit: "[“Jupiter 3D Model”](https://science.nasa.gov/resource/jupiter-3d-model/) by \(nasa)"),
+        ModelCredit(planet: "Saturn", credit: "[“Saturn 3D Model”](https://science.nasa.gov/resource/saturn-3d-model/) by \(nasa)"),
+        ModelCredit(planet: "Uranus", credit: "[“Uranus 3D Model”](https://science.nasa.gov/resource/uranus-3d-model/) by \(nasa)"),
+        ModelCredit(planet: "Neptune", credit: "[“Neptune”](https://sketchfab.com/3d-models/neptune-947a405a0a4348f9a49ff4bd3ed3cc4b) by Akshat, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"),
+    ]
 
     /// `AstronomyEngine/LICENSE`, with the hard wrapping inside each paragraph removed so it
     /// reflows to the view's width. The license requires it to ship with the app.
@@ -71,6 +92,10 @@ struct AcknowledgementsView: View {
                     }
                     .multilineTextAlignment(.center)
 
+                    Text("Orrery’s [source code](\(AboutView.sourceCodeURL.absoluteString)) is released under the [MIT License](\(AboutView.licenseURL.absoluteString)). It builds on the work below, with thanks to the people who made it.")
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Astronomy Engine")
                             .font(.headline)
@@ -87,6 +112,22 @@ struct AcknowledgementsView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 5)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("3D planet models")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(Self.modelCredits) { model in
+                            (Text(model.planet).bold() + Text(": ") + Text(model.credit))
+                                .font(.callout)
+                        }
+                        Text("NASA material is used under the [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). Its use does not mean that NASA endorses Orrery.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 5)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 10)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20)

@@ -31,8 +31,8 @@ struct AboutView: View {
     private static let feedbackURL = URL(string: "https://letterbird.co/orrery")!
     private static let privacyPolicyURL = URL(string: "https://orrery.rishisingh.in/privacy-policy.html")!
     private static let termsOfServiceURL = URL(string: "https://orrery.rishisingh.in/terms-of-service.html")!
-    private static let sourceCodeURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI")!
-    private static let licenseURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI/blob/main/LICENSE")!
+    static let sourceCodeURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI")!
+    static let licenseURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI/blob/main/LICENSE")!
     private static let websiteURL = URL(string: "https://orrery.rishisingh.in")!
 
     var body: some View {
