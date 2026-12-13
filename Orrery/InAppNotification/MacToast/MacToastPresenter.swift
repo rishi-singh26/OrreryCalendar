@@ -3,8 +3,9 @@
 //  Orrery
 //
 //  Turns `InAppNotificationManager`'s queue into windows on macOS: opens one for each new
-//  notification and closes it when the notification leaves the queue. The windows all open
-//  in the centre of the screen, over one another, the newest on top, and can be dragged.
+//  notification and closes it when the notification leaves the queue. The first opens in the
+//  centre of the screen and each further one a step down and to the right of the one in
+//  front, the newest on top. They can be dragged, and stay above other apps on every Space.
 //
 //  SwiftUI can set a scene's default position, but not from within a window, and it
 //  cascades windows opened together. So the windows are moved with `setFrameOrigin`.
@@ -19,6 +20,8 @@ import Combine
 @Observable
 final class MacToastPresenter {
     static let shared = MacToastPresenter()
+    /// How far down and right of the one in front a new window opens.
+    static let stagger: CGFloat = 24
     
     /// Notifications that have a window, newest first: their order from front to back.
     private(set) var presented: [UUID] = []
@@ -27,10 +30,12 @@ final class MacToastPresenter {
     @ObservationIgnored private var windows: [UUID: NSWindow] = [:]
     /// Where each window was last put, to tell whether it has been dragged since.
     @ObservationIgnored private var placedFrames: [UUID: NSRect] = [:]
+    /// The windows put in the centre of the screen rather than beside another.
+    @ObservationIgnored private var centred: Set<UUID> = []
     @ObservationIgnored private var windowObservers: [UUID: [NSObjectProtocol]] = [:]
     /// The app windows that host notifications, by `notificationWindowID`.
     @ObservationIgnored private var hosts: [UUID: WeakWindow] = [:]
-    /// The screen the windows now open are on.
+    /// The screen to centre windows on, taken when the first of them opens.
     @ObservationIgnored private var screen: NSScreen?
     @ObservationIgnored private var subscriptions: Set<AnyCancellable> = []
     
@@ -44,16 +49,8 @@ final class MacToastPresenter {
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.sync() } }
             .store(in: &subscriptions)
         
-        let center = NotificationCenter.default
-        // Floating windows would otherwise sit over other apps. `hidesOnDeactivate` can't
-        // be used: it doesn't hide a window opened while the app is already inactive.
-        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
-            center.publisher(for: name)
-                .sink { [weak self] _ in MainActor.assumeIsolated { self?.updateVisibility() } }
-                .store(in: &subscriptions)
-        }
-        center.publisher(for: NSApplication.didChangeScreenParametersNotification)
-            .sink { [weak self] _ in MainActor.assumeIsolated { self?.layout() } }
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.screensDidChange() } }
             .store(in: &subscriptions)
     }
     
@@ -104,7 +101,6 @@ final class MacToastPresenter {
                 openWindow(id: ToastWindow.id, value: MacToast(notification))
             }
         }
-        layout()
     }
     
     /// Runs the notification's action for the window that posted it, then removes it.
@@ -128,12 +124,14 @@ final class MacToastPresenter {
         
         window.hasShadow = false
         window.isExcludedFromWindowsMenu = true
-        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        // Stays in view over other apps and on whichever Space is showing.
+        window.hidesOnDeactivate = false
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         
         let center = NotificationCenter.default
         windowObservers[id] = [
             center.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.layout() }
+                MainActor.assumeIsolated { self?.windowDidResize(id) }
             },
             // Closed by something other than the queue.
             center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
@@ -141,8 +139,9 @@ final class MacToastPresenter {
             },
         ]
         windows[id] = window
-        layout()
-        updateVisibility()
+        place(window, for: id)
+        // Invisible until now: see `WindowReader`.
+        window.alphaValue = 1
         restack()
     }
     
@@ -150,35 +149,75 @@ final class MacToastPresenter {
         windowObservers.removeValue(forKey: id)?.forEach { NotificationCenter.default.removeObserver($0) }
         windows[id] = nil
         placedFrames[id] = nil
+        centred.remove(id)
     }
     
-    /// Keeps the newest in front, whatever order the windows arrived in.
+    /// Keeps the newest in front, whatever order the windows arrived in. "Regardless", as
+    /// Orrery may not be the active app.
     private func restack() {
         for id in presented.reversed() {
-            windows[id]?.orderFront(nil)
+            windows[id]?.orderFrontRegardless()
         }
     }
     
-    private func updateVisibility() {
-        for window in windows.values {
-            window.alphaValue = NSApp.isActive ? 1 : 0
-            window.ignoresMouseEvents = !NSApp.isActive
-        }
+    // MARK: - Placement
+    
+    /// The frontmost of the windows already in place.
+    private var frontWindow: NSWindow? {
+        let inPlace = placedFrames.keys.compactMap { windows[$0] }
+        let numbers = NSWindow.windowNumbers(options: []) ?? []
+        return numbers.lazy.compactMap { number in inPlace.first { $0.windowNumber == number.intValue } }.first
     }
     
-    /// Centres the windows on the screen, leaving any that have been dragged away.
-    private func layout() {
+    /// Puts a new window in the centre of the screen or, with others open, a step down and
+    /// to the right of the one in front, wherever that has been dragged to.
+    private func place(_ window: NSWindow, for id: UUID) {
+        guard let front = frontWindow, let area = (front.screen ?? NSScreen.main)?.visibleFrame else {
+            centre(window, for: id)
+            return
+        }
+        var topLeft = NSPoint(x: front.frame.minX, y: front.frame.maxY)
+        // Another step for each window already there, so that none is hidden exactly.
+        for _ in 0...placedFrames.count {
+            topLeft.x += Self.stagger
+            topLeft.y -= Self.stagger
+            // Back to the screen's near edge rather than past the far one.
+            if topLeft.x + window.frame.width > area.maxX { topLeft.x = area.minX }
+            if topLeft.y - window.frame.height < area.minY { topLeft.y = area.maxY }
+            if !placedFrames.values.contains(where: { $0.minX == topLeft.x && $0.maxY == topLeft.y }) { break }
+        }
+        window.setFrameTopLeftPoint(topLeft)
+        placedFrames[id] = window.frame
+    }
+    
+    private func centre(_ window: NSWindow, for id: UUID) {
         let screen = screen.flatMap { NSScreen.screens.contains($0) ? $0 : nil } ?? NSScreen.main
         guard let area = screen?.visibleFrame else { return }
-        for (id, window) in windows {
-            let frame = window.frame
-            // Moved without changing size since it was placed: by the user.
-            if let placed = placedFrames[id], frame.size == placed.size, frame.origin != placed.origin {
-                continue
-            }
-            window.setFrameOrigin(NSPoint(x: (area.midX - frame.width / 2).rounded(),
-                                          y: (area.midY - frame.height / 2).rounded()))
+        window.setFrameOrigin(NSPoint(x: (area.midX - window.frame.width / 2).rounded(),
+                                      y: (area.midY - window.frame.height / 2).rounded()))
+        centred.insert(id)
+        placedFrames[id] = window.frame
+    }
+    
+    /// Keeps a window where it was put when its content changes its size.
+    private func windowDidResize(_ id: UUID) {
+        guard let window = windows[id], let placed = placedFrames[id] else { return }
+        if centred.contains(id) {
+            centre(window, for: id)
+        } else {
+            window.setFrameTopLeftPoint(NSPoint(x: placed.minX, y: placed.maxY))
             placedFrames[id] = window.frame
+        }
+    }
+    
+    /// Brings back any window left off screen, and re-centres those still in the centre.
+    private func screensDidChange() {
+        for (id, window) in windows {
+            let isOffScreen = !NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }
+            let isUnmovedInCentre = centred.contains(id) && window.frame.origin == placedFrames[id]?.origin
+            if isOffScreen || isUnmovedInCentre {
+                centre(window, for: id)
+            }
         }
     }
     

@@ -58,6 +58,9 @@ struct MacToastTests {
         #expect(window.isExcludedFromWindowsMenu)
         
         #expect(isCentred(window))
+        // Stays in view when Orrery isn't the active app, on every Space.
+        #expect(window.alphaValue == 1 && !window.hidesOnDeactivate && window.level.rawValue > NSWindow.Level.normal.rawValue)
+        #expect(window.collectionBehavior.contains(.canJoinAllSpaces))
         
         manager.removeNotification(id)
         try await wait { toastWindows.isEmpty }
@@ -77,42 +80,61 @@ struct MacToastTests {
         try await clear()
     }
     
-    @Test func windowsOverlapInTheCentreNewestInFront() async throws {
+    /// Whether `window` is one step down and to the right of `other`.
+    private func isStaggered(_ window: NSWindow, from other: NSWindow) -> Bool {
+        abs(window.frame.minX - other.frame.minX - MacToastPresenter.stagger) <= 1
+            && abs(other.frame.maxY - window.frame.maxY - MacToastPresenter.stagger) <= 1
+    }
+    
+    @Test func windowsAreStaggeredFromTheCentreNewestInFront() async throws {
         try await clear()
         let first = manager.showNotification(title: "First")
+        let oldest = try #require(try await windows(for: [first]).first)
+        #expect(isCentred(oldest))
         let second = manager.showNotification(title: "Second", message: "Taller")
+        let middle = try #require(try await windows(for: [second]).first)
         let third = manager.showActionToast(title: "Third", systemImage: "gear", actionTitle: "Go", in: nil) {}
+        let newest = try #require(try await windows(for: [third]).first)
         
-        let all = try await windows(for: [third, second, first])
-        #expect(all.allSatisfy(isCentred))
-        #expect(NSApp.orderedWindows.filter(all.contains) == all)
+        #expect(isStaggered(middle, from: oldest))
+        #expect(isStaggered(newest, from: middle))
+        #expect(NSApp.orderedWindows.filter(toastWindows.contains) == [newest, middle, oldest])
         
+        // The others stay where they are.
+        let frames = [oldest.frame, newest.frame]
         manager.removeNotification(second)
         try await wait { toastWindows.count == 2 }
-        let rest = try await windows(for: [third, first])
-        #expect(rest.allSatisfy(isCentred))
+        #expect([oldest.frame, newest.frame] == frames)
+        
+        // With none left, the next is back in the centre.
+        try await clear()
+        let later = manager.showNotification(title: "Later")
+        #expect(isCentred(try #require(try await windows(for: [later]).first)))
+        try await clear()
+    }
+    
+    @Test func notificationsPostedTogetherDoNotCoverOneAnother() async throws {
+        try await clear()
+        let ids = (1...4).map { manager.showNotification(title: "Number \($0)") }
+        let all = try await windows(for: ids)
+        #expect(Set(all.map { "\($0.frame.minX) \($0.frame.maxY)" }).count == 4)
+        #expect(all.filter(isCentred).count == 1)
         try await clear()
     }
     
     /// Moving the window stands in for a drag, which needs a real mouse.
-    @Test func aDraggedWindowStaysWhereItWasPut() async throws {
+    @Test func aNewWindowFollowsOneThatWasDragged() async throws {
         try await clear()
-        let dragged = manager.showNotification(title: "Dragged")
-        let other = manager.showNotification(title: "Other")
-        let window = try #require(try await windows(for: [dragged, other]).first)
+        let id = manager.showNotification(title: "Dragged")
+        let window = try #require(try await windows(for: [id]).first)
         
         let origin = NSPoint(x: window.frame.minX - 150, y: window.frame.minY + 80)
         window.setFrameOrigin(origin)
         
-        // Both an arrival and a removal lay the windows out again.
         let later = manager.showNotification(title: "Later")
         let newcomer = try #require(try await windows(for: [later]).first)
         #expect(window.frame.origin == origin)
-        #expect(isCentred(newcomer))
-        
-        manager.removeNotification(other)
-        try await wait { toastWindows.count == 2 }
-        #expect(window.frame.origin == origin)
+        #expect(isStaggered(newcomer, from: window))
         try await clear()
     }
     
@@ -123,7 +145,7 @@ struct MacToastTests {
         let toast = try #require(manager.notificationQueue.last).id
         let notification = manager.showNotification(title: "Same text", type: .success)
         let pair = try await windows(for: [toast, notification])
-        #expect(pair[0].frame == pair[1].frame)
+        #expect(pair[0].frame.size == pair[1].frame.size)
         try await clear()
     }
     

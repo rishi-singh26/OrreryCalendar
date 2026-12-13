@@ -205,7 +205,7 @@ private struct WindowReader: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
-            // Invisible until the presenter has moved it into place.
+            // Invisible until the presenter has moved it into place, and shows it.
             window.alphaValue = 0
             // The window isn't placed by SwiftUI yet, and placing it now would be undone.
             Task { @MainActor [weak self] in self?.onResolve?(window) }

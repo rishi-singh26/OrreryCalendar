@@ -29,6 +29,25 @@ struct InAppNotificationOverlayModifier: ViewModifier {
     }
 }
 
+/// Opens the main window on a click of the Dock icon when only notification windows are
+/// open. AppKit counts those as open windows, so it wouldn't open one itself.
+final class NotificationReopenDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        // Notification windows can't become main; every other window of the app can.
+        guard hasVisibleWindows, !MacToastPresenter.shared.presented.isEmpty,
+              !sender.windows.contains(where: { $0.isVisible && $0.canBecomeMain })
+        else { return true }
+        
+        if let minimised = sender.windows.first(where: \.isMiniaturized) {
+            minimised.deminiaturize(nil)
+        } else {
+            // SwiftUI's own delegate, which opens the main window.
+            _ = sender.delegate?.applicationOpenUntitledFile?(sender)
+        }
+        return false
+    }
+}
+
 /// Resolves the `NSWindow` hosting this view once AppKit places it in a window.
 private struct WindowFinder: NSViewRepresentable {
     var onResolve: (NSWindow) -> Void

@@ -10,6 +10,9 @@ import SwiftData
 
 @main
 struct OrreryApp: App {
+#if os(macOS)
+    @NSApplicationDelegateAdaptor private var reopenDelegate: NotificationReopenDelegate
+#endif
     let modelContainer: ModelContainer
     @State private var dataController: DataController
     
