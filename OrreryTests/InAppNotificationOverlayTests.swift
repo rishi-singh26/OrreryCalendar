@@ -2,7 +2,7 @@
 //  InAppNotificationOverlayTests.swift
 //  OrreryTests
 //
-//  When a window's notification overlay attaches, and what happens when its host closes.
+//  When a window registers for notifications, and what happens when its host closes.
 //
 
 import Testing
@@ -49,8 +49,6 @@ private struct Host {
     func close() {
         window.close()
     }
-    
-    var overlayCount: Int { window.childWindows?.count ?? 0 }
 #endif
 }
 
@@ -87,9 +85,6 @@ struct InAppNotificationOverlayTests {
         #expect(!isRegistered(controller.windowID))
         await attach.value
         #expect(isRegistered(controller.windowID))
-#if os(macOS)
-        #expect(host.overlayCount == 1)
-#endif
     }
     
     @Test func toastPostedBeforeTheFirstAttachSurvivesIt() async throws {
@@ -116,9 +111,6 @@ struct InAppNotificationOverlayTests {
         
         // Detaching and reattaching would have dropped the toast.
         #expect(notification(toast) != nil)
-#if os(macOS)
-        #expect(host.overlayCount == 1)
-#endif
     }
     
     @Test func closingTheHostDetachesTheOverlay() async throws {
@@ -140,9 +132,6 @@ struct InAppNotificationOverlayTests {
         #expect(notification(toast) == nil)
         let kept = try #require(notification(plain))
         #expect(kept.windowID != controller.windowID)
-#if os(macOS)
-        #expect(host.overlayCount == 0)
-#endif
     }
     
     @Test func closingTheHostCancelsAPendingAttach() async throws {
@@ -157,9 +146,6 @@ struct InAppNotificationOverlayTests {
         await pending.value
         
         #expect(!isRegistered(controller.windowID))
-#if os(macOS)
-        #expect(host.overlayCount == 0)
-#endif
     }
     
     @Test func closingTheHostBeforeTheFirstAttachCancelsIt() async throws {
@@ -176,9 +162,6 @@ struct InAppNotificationOverlayTests {
         #expect(!isRegistered(controller.windowID))
         // It was waiting for a window that is now gone.
         #expect(notification(toast) == nil)
-#if os(macOS)
-        #expect(host.overlayCount == 0)
-#endif
     }
     
 #if os(macOS)
@@ -194,7 +177,6 @@ struct InAppNotificationOverlayTests {
         await pending.value
         
         #expect(isRegistered(controller.windowID))
-        #expect(new.overlayCount == 1)
     }
 #endif
     
@@ -208,8 +190,5 @@ struct InAppNotificationOverlayTests {
         await host.scheduleAttach(controller).value
         
         #expect(isRegistered(controller.windowID))
-#if os(macOS)
-        #expect(host.overlayCount == 1)
-#endif
     }
 }

@@ -90,7 +90,7 @@ Orrery/
 ├── Core/               # Non-UI logic: astronomy bridge and persistence
 ├── Features/           # Screens and feature-specific views and logic
 ├── DesignSystem/       # Theme, reusable controls, shapes, and extensions
-├── InAppNotification/  # Self-contained in-app notification overlay
+├── InAppNotification/  # In-app notifications: an overlay on iOS, a window each on macOS
 └── Resources/          # Asset catalog, app icons, and 3D models
 AstronomyEngine/        # Vendored Astronomy Engine (Swift package wrapping the C library)
 web/                    # Web app and landing page source (TypeScript, Vite)

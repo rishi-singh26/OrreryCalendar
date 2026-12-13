@@ -5,6 +5,7 @@
 //  Created by Rishi Singh on 16/10/26.
 //
 
+#if os(iOS)
 import SwiftUI
 
 struct InAppToastView: View {
@@ -79,3 +80,4 @@ struct InAppToastView: View {
     }
     .environmentObject(InAppNotificationManager.shared)
 }
+#endif

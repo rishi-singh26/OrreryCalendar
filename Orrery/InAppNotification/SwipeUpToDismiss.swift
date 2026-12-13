@@ -5,6 +5,7 @@
 //  The swipe-up-to-dismiss gesture shared by every in-app notification view.
 //
 
+#if os(iOS)
 import SwiftUI
 
 private struct SwipeUpToDismissModifier: ViewModifier {
@@ -56,3 +57,4 @@ extension View {
         modifier(SwipeUpToDismissModifier(notificationID: id, onDrag: onDrag, onSnapBack: onSnapBack))
     }
 }
+#endif

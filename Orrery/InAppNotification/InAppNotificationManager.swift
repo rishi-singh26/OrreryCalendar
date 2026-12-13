@@ -15,9 +15,10 @@ class InAppNotificationManager: ObservableObject {
     @Published var notificationQueue: [InAppNotification] = []
     
     // MARK: Window targeting
-    // The app can have several windows (macOS windows, iPad scenes), each with its own
-    // overlay. A notification is shown in exactly one of them — the window the user was
-    // last active in when it was posted — instead of being mirrored in all of them.
+    // The app can have several windows (macOS windows, iPad scenes). Each notification
+    // belongs to exactly one — the window the user was last active in when it was posted.
+    // On iOS that's the overlay that shows it. On macOS notifications have windows of
+    // their own, and this decides which window an action toast acts on.
     private var registeredWindowIDs: [UUID] = []
     private var lastActiveWindowID: UUID?
     
@@ -216,7 +217,7 @@ enum NotificationTime: CGFloat {
     case tenSeconds = 10
 }
 
-enum NotificationType {
+enum NotificationType: Codable {
     case success
     case error
     case warning

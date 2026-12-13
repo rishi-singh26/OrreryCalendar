@@ -7,6 +7,7 @@
 //  no close button: it's swiped up to dismiss, or dismissed with VoiceOver's actions.
 //
 
+#if os(iOS)
 import SwiftUI
 
 struct InAppActionToastView: View {
@@ -79,3 +80,4 @@ struct InAppActionToastView: View {
     )
     .environmentObject(InAppNotificationManager.shared)
 }
+#endif

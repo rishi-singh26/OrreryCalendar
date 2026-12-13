@@ -63,6 +63,9 @@ struct OrreryApp: App {
         }
         .defaultSize(width: 380, height: 500)
         .windowResizability(.contentMinSize)
+        
+        // A window for each notification.
+        ToastWindow()
 #endif
     }
 }
