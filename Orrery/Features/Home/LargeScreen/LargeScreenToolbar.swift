@@ -13,144 +13,188 @@ struct LargeScreenToolbar: ToolbarContent {
     let dataController: DataController
     let modelContext: ModelContext
     let snapshot: DaySnapshot?
+    /// The app theme, for the date picker popover.
     let theme: ThemeColors
+    /// The large-screen palette, for the toolbar itself.
+    let palette: ThemeColors
     let colorScheme: ColorScheme
     let showOrbits: Bool
     let showLabels: Bool
     let showSunHalo: Bool
-    let autoPlayEnabled: Bool
     /// `viewModel.effectiveAnimation(reduceMotion:)`, resolved by the caller.
     let animation: Animation
+    /// Set in narrow windows, where everything moves into one menu.
+    let usesMenu: Bool
     let toggleSettings: () -> Void
     
-    /// Play/Pause for Auto Play. Its settings live in the main Settings panel.
-    private var autoPlayButton: some View {
-        let isPlaying = viewModel.autoPlay.isPlaying
-        
-        return AppButton(pausesAutoPlay: false) {
-            withAnimation(animation) {
-                viewModel.toggleAutoPlay(dataController: dataController)
+    /// Orrery or Planets page.
+    private var pageSelection: Binding<Bool> {
+        Binding(
+            get: { viewModel.showPlanetsView },
+            set: { showPlanets in
+                guard showPlanets != viewModel.showPlanetsView else { return }
+                viewModel.autoPlayInteractionOccurred()
+                withAnimation(animation) {
+                    viewModel.showPlanetsView = showPlanets
+                }
             }
+        )
+    }
+    
+    private var dateButton: some View {
+        AppButton {
+            viewModel.showDatePicker = true
         } label: {
-            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                .contentTransition(.symbolEffect(.replace))
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                Text(SelectedDateTitleText.string(from: viewModel.selectedDate))
+                    .font((usesMenu ? Font.subheadline : .headline).monospaced())
+            }
+            .padding(.horizontal, 4)
         }
         .disabled(!dataController.isReady)
-        .help(isPlaying ? "Pause Auto Play" : "Start Auto Play")
-        .accessibilityLabel("Auto play")
-        .accessibilityValue(isPlaying ? "Playing" : "Paused")
+        .help("Choose a Date")
+        .accessibilityLabel("Choose Date")
+        .accessibilityValue(SelectedDateTitleText.string(from: viewModel.selectedDate))
+        .popover(isPresented: $viewModel.showDatePicker) {
+            DatePickerPopoverContent(viewModel: viewModel, dataController: dataController, theme: theme)
+        }
+    }
+    
+    private var pagePicker: some View {
+        Picker("View", selection: pageSelection) {
+            Text("Orrery").tag(false)
+            Text("Planets").tag(true)
+        }
+    }
+    
+    // The buttons below carry titles, which menus (ours and the system's overflow menu)
+    // need; in the toolbar itself only the icons show.
+    
+    private var todayButton: some View {
+        AppButton {
+            viewModel.selectToday(dataController: dataController)
+        } label: {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                Label("Today", systemImage: viewModel.todayCalendarSymbolName(dataController: dataController))
+            } else {
+                Label("Today", systemImage: "calendar.badge.clock")
+            }
+        }
+        .disabled(!dataController.isReady || viewModel.isAlreadyOnToday(dataController: dataController))
+        .help("Jump to Today")
+    }
+    
+    private var saveButton: some View {
+        AppButton {
+            viewModel.save(dataController: dataController, modelContext: modelContext)
+        } label: {
+            Label {
+                Text(viewModel.justSaved ? "Saved" : "Save")
+            } icon: {
+                Image(systemName: viewModel.justSaved ? "checkmark" : "bookmark")
+                    .foregroundStyle(viewModel.justSaved ? palette.brass : palette.ink)
+            }
+        }
+        .disabled(!dataController.isReady)
+        .help(viewModel.justSaved ? "Saved" : "Save This View")
+    }
+    
+    private var savedListButton: some View {
+        AppButton("Saved Views", systemImage: "list.bullet") {
+            viewModel.showSavedList.toggle()
+        }
+        .help("Show Saved Views")
+    }
+    
+    private var shareButton: some View {
+        AppButton("Share", systemImage: "square.and.arrow.up") {
+            if viewModel.showPlanetsView {
+                viewModel.planetShareTrigger += 1
+            } else if let snapshot {
+                viewModel.orreryShareRequest = OrreryShareRequest(
+                    snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
+                )
+            }
+        }
+        .disabled(snapshot == nil)
+        .help(viewModel.showPlanetsView ? "Share This Planet" : "Share This View")
+    }
+    
+    private var settingsButton: some View {
+        AppButton("Settings", systemImage: "slider.horizontal.3") {
+            toggleSettings()
+        }
+        .help("Settings")
     }
     
     var body: some ToolbarContent {
-        ToolbarItemGroup(placement: .automatic) {
-            if #available(iOS 26.0, macOS 26.0, *) {
-                AppButton {
-                    withAnimation(animation) {
-                        viewModel.showPlanetsView.toggle()
+        ToolbarItem(placement: .navigation) {
+            dateButton
+        }
+        
+        if usesMenu {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    pagePicker
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    
+                    Section {
+                        AppButton(SelectedDateTitleText.string(from: viewModel.selectedDate), systemImage: "calendar") {
+                            viewModel.showDatePicker = true
+                        }
+                        .disabled(!dataController.isReady)
+                        todayButton
+                    }
+                    
+                    Section {
+                        saveButton
+                        savedListButton
+                        shareButton
+                    }
+                    
+                    Section {
+                        settingsButton
                     }
                 } label: {
-                    Text("Planets")
-                        .font(.caption)
-                        .monospaced()
+                    Label("More", systemImage: "ellipsis")
                 }
-                .buttonStyle(.glassProminent)
-            } else {
-                AppButton {
-                    withAnimation(animation) {
-                        viewModel.showPlanetsView.toggle()
-                    }
-                } label: {
-                    Text("Planets")
-                        .font(.caption)
-                        .monospaced()
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
+                .clickHapticTick(viewModel.showPlanetsView)
+            }
+        } else {
+            ToolbarItem(placement: .principal) {
+                pagePicker
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .clickHapticTick(viewModel.showPlanetsView)
             }
             
-            if autoPlayEnabled {
-                autoPlayButton
-            }
-            
-            AppButton {
-                viewModel.selectToday(dataController: dataController)
-            } label: {
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    Image(systemName: viewModel.todayCalendarSymbolName(dataController: dataController))
+            ToolbarItemGroup(placement: .primaryAction) {
+                todayButton
+                saveButton
+                
+                if DeviceType.isIpad {
+                    savedListButton
+                        .popover(isPresented: $viewModel.showSavedList) {
+                            SavedListView { date in
+                                viewModel.jumpToDate(date, dataController: dataController)
+                            }
+                            .frame(minHeight: DeviceType.isIpad ? 450 : 360)
+                            .frame(minWidth: 320, idealWidth: 360)
+                        }
                 } else {
-                    Image(systemName: "calendar.badge.clock")
+                    savedListButton
                 }
-            }
-            .disabled(!dataController.isReady || viewModel.isAlreadyOnToday(dataController: dataController))
-            .help("Jump to Today")
-            .accessibilityLabel("Today")
-            
-            
-            AppButton {
-                viewModel.showDatePicker = true
-            } label: {
-                Image(systemName: "calendar")
-            }
-            .disabled(!dataController.isReady)
-            .help("Choose a Date")
-            .accessibilityLabel("Choose Date")
-            .popover(isPresented: $viewModel.showDatePicker) {
-                DatePickerPopoverContent(viewModel: viewModel, dataController: dataController, theme: theme)
-            }
-            
-            
-            AppButton {
-                viewModel.save(dataController: dataController, modelContext: modelContext)
-            } label: {
-                Image(systemName: viewModel.justSaved ? "checkmark" : "bookmark")
-                    .foregroundStyle(viewModel.justSaved ? theme.brass : theme.ink)
-            }
-            .disabled(!dataController.isReady)
-            .help(viewModel.justSaved ? "Saved" : "Save This View")
-            .accessibilityLabel(viewModel.justSaved ? "Saved" : "Save")
-            
-            if DeviceType.isIpad {
-                AppButton {
-                    viewModel.showSavedList.toggle()
-                } label: {
-                    Image(systemName: "list.bullet")
-                }
-                .help("Show Saved Views")
-                .accessibilityLabel("Saved Views")
-                .popover(isPresented: $viewModel.showSavedList) {
-                    SavedListView { date in
-                        viewModel.jumpToDate(date, dataController: dataController)
+                
+                shareButton
+                    .labelStyle(.iconOnly)
+                
+                settingsButton
+                    .popover(isPresented: $viewModel.showSettings) {
+                        SettingsPanel()
                     }
-                    .frame(minHeight: DeviceType.isIpad ? 450 : 360)
-                    .frame(minWidth: 320, idealWidth: 360)
-                }
-            } else {
-                AppButton {
-                    viewModel.showSavedList.toggle()
-                } label: {
-                    Image(systemName: "list.bullet")
-                }
-                .help("Show Saved Views")
-                .accessibilityLabel("Saved Views")
-            }
-            
-            if let snapshot {
-                PolaroidShareButton(
-                    snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-                )
-                .labelStyle(.iconOnly)
-                .help("Share This View")
-            }
-            
-            AppButton {
-                toggleSettings()
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-            }
-            .help("Settings")
-            .accessibilityLabel("Settings")
-            .popover(isPresented: $viewModel.showSettings) {
-                SettingsPanel()
             }
         }
     }

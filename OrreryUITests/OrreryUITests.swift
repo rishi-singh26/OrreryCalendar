@@ -26,6 +26,8 @@ final class OrreryUITests: XCTestCase {
     func testExample() throws {
         // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        // The main screen, whatever this device has stored about onboarding.
+        app.launchArguments = ["-lastSeenOnboardingVersion", "9999"]
         app.launch()
         
         // Use XCTAssert and related functions to verify your tests produce the correct results.
@@ -39,8 +41,8 @@ final class OrreryUITests: XCTestCase {
     @MainActor
     func testAutoPlaySpeedNotchShowsSavedSpeedOnLaunch() throws {
         let app = XCUIApplication()
-        // No update sheet in the way, whatever the App Store lists.
-        app.launchArguments = ["-autoPlayRate", "month1", "-autoUpdateCheck", "NO"]
+        // No sheet in the way: no update, whatever the App Store lists, and no Welcome.
+        app.launchArguments = ["-autoPlayRate", "month1", "-autoUpdateCheck", "NO", "-lastSeenOnboardingVersion", "9999"]
         app.launch()
         
         let play = app.buttons["Auto play"]
@@ -63,7 +65,7 @@ final class OrreryUITests: XCTestCase {
     @MainActor
     func testDismissedUpdateStaysAwayOnNextLaunch() throws {
         let app = XCUIApplication()
-        let simulate = ["-simulateAppUpdateAfter", "0", "-autoUpdateCheck", "YES"]
+        let simulate = ["-simulateAppUpdateAfter", "0", "-autoUpdateCheck", "YES", "-lastSeenOnboardingVersion", "9999"]
         // Hides any dismissal an earlier run stored.
         app.launchArguments = simulate + ["-dismissedUpdateVersion", "none"]
         app.launch()
@@ -88,11 +90,39 @@ final class OrreryUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Not Now"].waitForExistence(timeout: 8))
     }
     
+    /// Continue on the What's New sheet keeps it away on the next launch.
+    @MainActor
+    func testContinuedOnboardingStaysAwayOnNextLaunch() throws {
+        let app = XCUIApplication()
+        // As if the version last seen were an old one.
+        app.launchArguments = ["-lastSeenOnboardingVersion", "0", "-autoUpdateCheck", "NO"]
+        app.launch()
+        
+        let title = app.staticTexts["What's New in Orrery"]
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        // Taps are ignored until the sheet's parts have appeared.
+        sleep(3)
+#if os(macOS)
+        app.buttons["Continue"].click()
+#else
+        app.buttons["Continue"].tap()
+#endif
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        
+        app.terminate()
+        app.launchArguments = ["-autoUpdateCheck", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Auto play"].waitForExistence(timeout: 30))
+        XCTAssertFalse(title.waitForExistence(timeout: 5))
+    }
+    
     @MainActor
     func testLaunchPerformance() throws {
         // This measures how long it takes to launch your application.
         measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
+            let app = XCUIApplication()
+            app.launchArguments = ["-lastSeenOnboardingVersion", "9999"]
+            app.launch()
         }
     }
 }

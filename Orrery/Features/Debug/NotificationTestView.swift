@@ -13,6 +13,7 @@ import SwiftUI
 
 struct NotificationTestView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.notificationWindowID) private var windowID
     @ObservedObject private var manager = InAppNotificationManager.shared
     
     private let longMessage = "This is a much longer message used to check how the notification wraps across several lines and whether the dismiss button stays aligned."
@@ -78,6 +79,14 @@ struct NotificationTestView: View {
                     }
                 }
                 
+                Section("With an action (stays until used or closed)") {
+                    Button("Action toast") {
+                        manager.showActionToast(title: "Action toast", message: "The button posts a toast", systemImage: "calendar.badge.plus", actionTitle: "Run", in: windowID) {
+                            InAppNotificationManager.shared.showToast(title: "Action ran", type: .success)
+                        }
+                    }
+                }
+                
                 Section("Stacking") {
                     Button("Mixed burst (4)") {
                         manager.showNotification(title: "One", message: "First of the burst.", type: .info, autoDismiss: true)
@@ -99,7 +108,11 @@ struct NotificationTestView: View {
                 Section {
                     LabeledContent("In queue", value: "\(manager.queueCount)")
                 } footer: {
-                    Text("Swipe a notification left to dismiss it. Notifications appear above this sheet.")
+#if os(macOS)
+                    Text("Notifications appear in the lower half of the screen.")
+#else
+                    Text("Swipe a notification up to dismiss it. Notifications appear above this sheet.")
+#endif
                 }
             }
             .formStyle(.grouped)

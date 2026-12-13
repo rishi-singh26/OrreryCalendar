@@ -20,23 +20,28 @@ struct LargeScreenView: View {
     @AppStorage(AppStorageKeys.showLabels) private var showLabels = true
     @AppStorage(AppStorageKeys.showSunHalo) private var showSunHalo = true
     @AppStorage(AppStorageKeys.autoPlayEnabled) private var autoPlayEnabled = true
-    @AppStorage(AppStorageKeys.showMoonSizeScrubber) private var showMoonSizeScrubber = true
-    @AppStorage(AppStorageKeys.autoPlayRate) private var autoPlayRate: AutoPlayRate = AutoPlayRate.defaultRate
-    
-    /// Persisted, normalized (`0...1`) position of the leading-edge Moon-size
-    /// scrubber — same `AppStorageKeys.moonSizeScrub` key `SmallScreenView` uses, so
-    /// the two layouts share one persisted position. Kept here (rather than in
-    /// `ContentViewModel`) since `@AppStorage` only integrates with SwiftUI's
-    /// view-update machinery when it's declared directly on a `View`.
-    @AppStorage(AppStorageKeys.moonSizeScrub) private var moonSizeScrub: Double = 0.5
+    @AppStorage(AppStorageKeys.selectedPlanetIndex) private var selectedPlanetIndex: Int = 2
     
     @State private var viewModel = ContentViewModel()
+    @State private var width: CGFloat = 0
+    /// The sheet standing in for the sidebar in compact windows.
+    @State private var showSidebarSheet = false
     
-    /// The size multiplier `MoonPhaseRow` reads — the actual `moonSizeScrub` →
-    /// multiplier mapping is pure business logic, so it lives on `viewModel`
-    /// (shared with `SmallScreenView`, not duplicated).
-    private var moonSizeMultiplier: CGFloat {
-        viewModel.moonSizeMultiplier(forScrub: moonSizeScrub)
+    /// Below this width the window is "narrow" and gets a slimmer sidebar.
+    private static let narrowWidth: CGFloat = 1100
+    /// Below this width the sidebar moves into a sheet and the Planets page cards stack.
+    private static let compactWidth: CGFloat = 700
+    /// Below this width the toolbar's items don't all fit, so on iPad they move into a menu.
+    private static let toolbarMenuWidth: CGFloat = 760
+    
+    private var isNarrow: Bool { width < Self.narrowWidth }
+    private var isCompact: Bool { width < Self.compactWidth }
+    private var usesToolbarMenu: Bool {
+#if os(iOS)
+        width > 0 && width < Self.toolbarMenuWidth
+#else
+        false
+#endif
     }
     
     var body: some View {
@@ -45,19 +50,25 @@ struct LargeScreenView: View {
         // `dataController.snapshot(for:)` (a `UTCDay` calendar-based lookup).
         let snapshot = dataController.snapshot(for: viewModel.selectedDate)
         ThemeReader { theme, colorScheme in
+            let palette: ThemeColors = colorScheme == .dark ? .largeScreenDark : .largeScreenLight
             NavigationStack {
                 ZStack {
                     BackgroundView()
-                        .cornerRadius(20)
+                        .ignoresSafeArea()
                     
-                    GeometryReader { proxy in
-                        MainContentBuilder(snapshot: snapshot, theme: theme, size: proxy.size)
+                    VStack(spacing: LargeScreenStyle.spacing(isCompact: isCompact)) {
+                        PageContent(snapshot: snapshot, theme: palette)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        
+                        TimelineBar(snapshot: snapshot, theme: palette)
                     }
-#if os(macOS)
-                    .frame(minWidth: 450, minHeight: 700)
-#endif
+                    .padding([.horizontal, .bottom], isCompact ? 12 : 20)
+                    .padding(.top, 8)
                 }
-                .padding([.horizontal, .bottom], 5)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+#if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+#endif
                 .toolbar {
                     LargeScreenToolbar(
                         viewModel: viewModel,
@@ -65,15 +76,30 @@ struct LargeScreenView: View {
                         modelContext: modelContext,
                         snapshot: snapshot,
                         theme: theme,
+                        palette: palette,
                         colorScheme: colorScheme,
                         showOrbits: showOrbits,
                         showLabels: showLabels,
                         showSunHalo: showSunHalo,
-                        autoPlayEnabled: autoPlayEnabled,
                         animation: viewModel.effectiveAnimation(reduceMotion: reduceMotion),
+                        usesMenu: usesToolbarMenu,
                         toggleSettings: { presentSettings(toggle: true) }
                     )
                 }
+                .sheet(isPresented: $showSidebarSheet) {
+                    LargeScreenSidebarSheet(snapshot: snapshot, theme: palette, openPlanet: openPlanet)
+                }
+#if os(iOS)
+                // With the toolbar in a menu there's no button to anchor these popovers to.
+                .sheet(isPresented: Binding(get: { usesToolbarMenu && viewModel.showSavedList }, set: { viewModel.showSavedList = $0 })) {
+                    SavedListView { date in
+                        viewModel.jumpToDate(date, dataController: dataController)
+                    }
+                }
+                .sheet(isPresented: Binding(get: { usesToolbarMenu && viewModel.showSettings }, set: { viewModel.showSettings = $0 })) {
+                    SettingsPanel()
+                }
+#endif
                 .withInspector(isPresented: $viewModel.showSavedList) {
                     SavedListView { date in
                         viewModel.jumpToDate(date, dataController: dataController)
@@ -81,40 +107,78 @@ struct LargeScreenView: View {
                 }
             }
         }
+#if os(macOS)
+        // An 800 x 800 window: macOS adds the 52pt title bar on top of this height.
+        .frame(minWidth: 800, minHeight: 748)
+#endif
         // `.includingCurrentState` because the controller is shared across windows: a window
         // opened after it's already ready never sees these values change, so it must
         // seed its selection and range thresholds from the current values on mount.
         .environment(\.userInteractionHandler, UserInteractionHandler(owner: viewModel) { [viewModel] in viewModel.autoPlayInteractionOccurred() })
+        .sheet(item: $viewModel.orreryShareRequest) { ShareCardSheet(request: $0) }
         .contentLifecycle(viewModel: viewModel, observing: .includingCurrentState)
         .extendRangeToast(viewModel: viewModel) { presentSettings() }
     }
     
     @ViewBuilder
-    private func MainContentBuilder(snapshot: DaySnapshot?, theme: ThemeColors, size: CGSize) -> some View {
-        ZStack(alignment: .bottom) {
-            LargeScreenChartArea(
-                viewModel: viewModel, snapshot: snapshot, theme: theme, size: size,
-                showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo,
-                moonSizeMultiplier: moonSizeMultiplier
+    private func PageContent(snapshot: DaySnapshot?, theme: ThemeColors) -> some View {
+        if viewModel.showPlanetsView {
+            LargeScreenPlanetsPage(
+                date: viewModel.selectedDate,
+                theme: theme,
+                isCompact: isCompact,
+                shareTrigger: viewModel.planetShareTrigger
             )
-            
-            // Drives `moonSizeMultiplier` (via `moonSizeScrub`), which `MoonPhaseRow`
-            // animates into on change.
-            MoonSizeScrubberNotch(scrub: $moonSizeScrub, theme: theme, isPresented: showMoonSizeScrubber)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .offset(y: 150)
-            
-            // Only shown while Auto Play is playing.
-            AutoPlaySpeedNotch(rate: $autoPlayRate, isPresented: autoPlayEnabled && viewModel.autoPlay.isPlaying)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .offset(y: 150)
-            
-            LargeScreenBottomPanel(
-                viewModel: viewModel, snapshot: snapshot, theme: theme
-            )
-            .glassOrSurface(glass: .tinted(ThemeColors.controlsBarTint), in: .rect(cornerRadius: 15))
-            .clipShape(.rect(cornerRadius: 15))
-            .padding(5)
+            .transition(viewModel.effectiveTransition(reduceMotion: reduceMotion))
+        } else {
+            OrreryPage(snapshot: snapshot, theme: theme)
+                .transition(viewModel.effectiveTransition(reduceMotion: reduceMotion))
+        }
+    }
+    
+    @ViewBuilder
+    private func OrreryPage(snapshot: DaySnapshot?, theme: ThemeColors) -> some View {
+        let chart = LargeScreenChartArea(
+            viewModel: viewModel, snapshot: snapshot, theme: theme,
+            showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo,
+            openPlanet: openPlanet
+        )
+        
+        if isCompact {
+            VStack(spacing: 16) {
+                chart
+                if let snapshot {
+                    LargeScreenMoonButton(snapshot: snapshot) { showSidebarSheet = true }
+                        .padding(.bottom, 12)
+                }
+            }
+        } else {
+            HStack(spacing: 24) {
+                chart
+                ScrollView { LargeScreenSidebar(snapshot: snapshot, theme: theme, openPlanet: openPlanet) }
+                    .largeScreenCard()
+                    .frame(width: isNarrow ? 300 : 360)
+            }
+        }
+    }
+    
+    private func TimelineBar(snapshot: DaySnapshot?, theme: ThemeColors) -> some View {
+        LargeScreenTimelineBar(
+            viewModel: viewModel,
+            date: viewModel.dateBinding(dataController: dataController),
+            jump: { viewModel.jumpToDate($0, dataController: dataController) },
+            showsPlayButton: autoPlayEnabled,
+            hasData: snapshot != nil,
+            isCompact: isCompact,
+            theme: theme,
+            animation: viewModel.effectiveAnimation(reduceMotion: reduceMotion)
+        )
+    }
+    
+    private func openPlanet(_ index: Int) {
+        selectedPlanetIndex = index
+        withAnimation(viewModel.effectiveAnimation(reduceMotion: reduceMotion)) {
+            viewModel.showPlanetsView = true
         }
     }
 }

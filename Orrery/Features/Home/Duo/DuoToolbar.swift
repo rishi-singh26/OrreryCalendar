@@ -94,11 +94,16 @@ struct DuoToolbar: ToolbarContent {
                 }
             }
 
-            if let snapshot {
-                PolaroidShareButton(
-                    snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
-                )
+            AppButton("Share", systemImage: "square.and.arrow.up") {
+                if viewModel.controlPresentationState == .planets {
+                    viewModel.planetShareTrigger += 1
+                } else if let snapshot {
+                    viewModel.orreryShareRequest = OrreryShareRequest(
+                        snapshot: snapshot, showOrbits: showOrbits, showLabels: showLabels, showSunHalo: showSunHalo, colorScheme: colorScheme
+                    )
+                }
             }
+            .disabled(snapshot == nil)
         }
 
         ToolbarSpacer(.fixed, placement: .topBarTrailing)

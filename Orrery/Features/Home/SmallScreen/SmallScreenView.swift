@@ -65,6 +65,7 @@ struct SmallScreenView: View {
             }
         }
         .environment(\.userInteractionHandler, UserInteractionHandler(owner: viewModel) { [viewModel] in viewModel.autoPlayInteractionOccurred() })
+        .sheet(item: $viewModel.orreryShareRequest) { ShareCardSheet(request: $0) }
         .contentLifecycle(viewModel: viewModel, observing: .changesOnly)
         .extendRangeToast(viewModel: viewModel) {
             withAnimation(effectiveAnimation) {
@@ -89,7 +90,7 @@ struct SmallScreenView: View {
                 )
                 
                 if let snapshot {
-                    MoonPhaseRow(moonPhaseDeg: snapshot.moonPhaseDeg, theme: theme, sizeMultiplier: moonSizeMultiplier)
+                    MoonPhaseButton(viewModel: viewModel, snapshot: snapshot, theme: theme, sizeMultiplier: moonSizeMultiplier)
                 }
                 Spacer(minLength: 0)
             }

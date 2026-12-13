@@ -67,6 +67,47 @@ extension View {
             self.buttonStyle(.borderedProminent)
         }
     }
+    
+    /// Uses `glass` on iOS 26/macOS 26+, falling back to `bordered` on
+    /// earlier versions.
+    @ViewBuilder
+    func glassButtonStyle() -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.buttonStyle(.glass)
+        } else {
+            self.buttonStyle(.bordered)
+        }
+    }
+
+    /// Pins `content` to `edge` with a navigation-bar-style background.
+    /// On iOS 26/macOS 26+ this is `safeAreaBar`, which extends the scroll edge
+    /// effect of the scroll view underneath behind `content`, like a system bar.
+    /// Earlier versions fall back to `safeAreaInset` over the `.bar` material
+    /// with a hairline divider, the pre-Liquid Glass toolbar look.
+    @ViewBuilder
+    func barSafeAreaInset<Content: View>(
+        edge: VerticalEdge,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            self.safeAreaBar(edge: edge) {
+                content()
+                    .padding(.vertical, 10)
+            }
+            // The soft style fades the content out as it scrolls under the bar.
+            .scrollEdgeEffectStyle(.soft, for: edge == .bottom ? .bottom : .top)
+        } else {
+            self.safeAreaInset(edge: edge, spacing: 0) {
+                content()
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                    .overlay(alignment: edge == .bottom ? .top : .bottom) {
+                        Divider()
+                    }
+            }
+        }
+    }
 #endif
     
     

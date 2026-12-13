@@ -20,6 +20,8 @@ enum ControlPresentationState: Identifiable {
     case savedItems
     case datePicker
     case planets
+    /// Moon details and planet positions. iPhone layouts only.
+    case moonDetails
     case none
 }
 
@@ -28,6 +30,11 @@ enum ControlPresentationState: Identifiable {
 final class ContentViewModel {
     var selectedDate = UTCDay.todayAsUTCMidnight()
     var justSaved = false
+    /// Bumped by a toolbar's Share button while a planet is shown. The planet view reacts,
+    /// since it holds the model's pose and the date it's showing.
+    var planetShareTrigger = 0
+    /// The orrery card a toolbar's Share button asked for; the screen view presents it.
+    var orreryShareRequest: OrreryShareRequest?
     @ObservationIgnored private var justSavedResetTask: Task<Void, Never>?
     
     let animation: Animation = .spring(duration: 0.3)
@@ -64,8 +71,8 @@ final class ContentViewModel {
     /// Range the leading-edge Moon-size scrubber's normalized (`0...1`) position
     /// maps onto — symmetric around the scrubber's default midpoint so a scrub of
     /// `0.5` reproduces `MoonPhaseRow`'s normal size (`1.0`) exactly; the low end
-    /// scales the Moon discs down to 75%, the high end up to 125%. Shared by
-    /// `SmallScreenView` and `LargeScreenView`.
+    /// scales the Moon discs down to 75%, the high end up to 125%. Used by the
+    /// iPhone layouts.
     private let moonSizeMultiplierRange: ClosedRange<CGFloat> = 0.75...1.25
     
     /// Maps the Moon-size scrubber's persisted `0...1` position (kept in

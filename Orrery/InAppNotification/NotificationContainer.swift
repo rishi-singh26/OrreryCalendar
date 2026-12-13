@@ -5,6 +5,7 @@
 //  Created by Rishi Singh on 16/10/26.
 //
 
+#if os(iOS)
 import SwiftUI
 
 struct NotificationContainer: View {
@@ -19,14 +20,10 @@ struct NotificationContainer: View {
         notificationManager.notificationQueue.filter { $0.windowID == windowID }
     }
     
-    /// Notifications are capped to a phone-like width on iPad and macOS, where the
-    /// overlay spans a much wider window.
+    /// Notifications are capped to a phone-like width on iPad, where the overlay spans a
+    /// much wider window.
     private var maxContentWidth: CGFloat {
-#if os(iOS)
         DeviceType.isIphone ? .infinity : 400
-#else
-        400
-#endif
     }
     
     var body: some View {
@@ -80,9 +77,6 @@ struct NotificationContainer: View {
         // the full-window overlay.
         .frame(maxWidth: maxContentWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-#if os(macOS)
-        .padding(.top, 8)
-#endif
     }
     
     nonisolated func offsetY(_ index: Int) -> CGFloat {
@@ -112,3 +106,4 @@ fileprivate struct InAppNotificationSelector: View {
         }
     }
 }
+#endif

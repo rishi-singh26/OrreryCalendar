@@ -20,6 +20,8 @@ final class OrreryUITestsLaunchTests: XCTestCase {
     @MainActor
     func testLaunch() throws {
         let app = XCUIApplication()
+        // The main screen, whatever this device has stored about onboarding.
+        app.launchArguments = ["-lastSeenOnboardingVersion", "9999"]
         app.launch()
         
         // Insert steps here to perform after app launch but before taking a screenshot,

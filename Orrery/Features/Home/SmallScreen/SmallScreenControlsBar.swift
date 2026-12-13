@@ -80,6 +80,10 @@ struct SmallScreenControlsBar: View {
                         onClose: { dismissPanel() }
                     )
                     .transition(panelTransition)
+                case .moonDetails:
+                    panel {
+                        MoonDetailsPanelContent(viewModel: viewModel, snapshot: snapshot, colorScheme: colorScheme)
+                    }
                 case .none:
                     EmptyView()
                 }

@@ -30,7 +30,7 @@ struct SelectedDateTitleText: View {
     }
     
     /// The plain formatted string, for callers that need text rather than a `View` —
-    /// e.g. `PolaroidShareButton`'s `SharePreview` caption.
+    /// e.g. a share card's title.
     static func string(from date: Date) -> String {
         formatter.string(from: date)
     }

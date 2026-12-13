@@ -58,6 +58,25 @@ enum PlanetMeasurementsProvider {
         return rows
     }
     
+    /// `measurements(for:on:)` with the ecliptic longitude, sunlight travel time and mean
+    /// radius added after the distance from the Sun, as the large screen's Planets page and
+    /// the planet share card list them. `value` is the planet in that date's cached
+    /// snapshot; without it, the two rows that depend on it are left out.
+    static func detailedMeasurements(for planet: PlanetConfig, on date: Date, value: PlanetValue?) -> [PlanetMeasurement] {
+        var rows = measurements(for: planet, on: date)
+        var extra: [PlanetMeasurement] = []
+        if let value {
+            extra.append(PlanetMeasurement(id: "longitude", label: "Ecliptic Longitude", value: String(format: "%.1f°", value.angleDeg)))
+            // Light takes 8.317 minutes to travel 1 AU.
+            extra.append(PlanetMeasurement(id: "light-time", label: "Sunlight Travel Time", value: String(format: "%.1f min", value.distanceAU * 8.317)))
+        }
+        extra.append(PlanetMeasurement(id: "radius", label: "Mean Radius", value: "\(planet.meanRadiusKm.formatted()) km"))
+        
+        let insertionIndex = rows.firstIndex { $0.id == "distance-sun" }.map { $0 + 1 } ?? rows.endIndex
+        rows.insert(contentsOf: extra, at: insertionIndex)
+        return rows
+    }
+    
     private static func displayName(for body: CelestialBody) -> String {
         body == .sun ? "Sun" : (PlanetConfig.config(named: body.rawValue)?.displayName ?? body.rawValue.capitalized)
     }
@@ -73,5 +92,33 @@ enum PlanetMeasurementsProvider {
     
     private static func formatOrbitalPeriod(days: Double) -> String {
         String(format: "%.1f days (%.2f years)", days, days / 365.25)
+    }
+}
+
+extension PlanetConfig {
+    var tagline: String {
+        switch name {
+        case "mercury": "Closest to the Sun"
+        case "venus": "Wrapped in cloud"
+        case "earth": "Home"
+        case "mars": "The red planet"
+        case "jupiter": "The largest planet"
+        case "saturn": "The ringed giant"
+        case "uranus": "The tilted ice giant"
+        default: "The farthest planet"
+        }
+    }
+    
+    var meanRadiusKm: Int {
+        switch name {
+        case "mercury": 2_440
+        case "venus": 6_052
+        case "earth": 6_371
+        case "mars": 3_390
+        case "jupiter": 69_911
+        case "saturn": 58_232
+        case "uranus": 25_362
+        default: 24_622
+        }
     }
 }

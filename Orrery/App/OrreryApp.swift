@@ -10,10 +10,18 @@ import SwiftData
 
 @main
 struct OrreryApp: App {
+#if os(macOS)
+    @NSApplicationDelegateAdaptor private var reopenDelegate: NotificationReopenDelegate
+#endif
     let modelContainer: ModelContainer
     @State private var dataController: DataController
     
     init() {
+        // Before the container is made, which creates the store this looks for.
+        if !Self.isHostingUnitTests {
+            OnboardingController.shared.prepare(isExistingInstall: ModelContainerFactory.hasExistingStore)
+        }
+        
         let container: ModelContainer
         do {
             container = try ModelContainerFactory.make()
@@ -22,6 +30,15 @@ struct OrreryApp: App {
         }
         self.modelContainer = container
         _dataController = State(initialValue: DataController(modelContainer: container))
+    }
+    
+    /// Unit tests run inside the app, where a sheet over its window upsets the window tests.
+    private static var isHostingUnitTests: Bool {
+#if DEBUG
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+#else
+        false
+#endif
     }
     
     var body: some Scene {
@@ -63,6 +80,9 @@ struct OrreryApp: App {
         }
         .defaultSize(width: 380, height: 500)
         .windowResizability(.contentMinSize)
+        
+        // A window for each notification.
+        ToastWindow()
 #endif
     }
 }

@@ -9,8 +9,9 @@
 //    the fold when the device is partially open.
 //  - Actions are standard toolbar items, so the system can move them to the side.
 //  - The date picker is a popover, which the system keeps clear of the fold.
-//  - Planet details, saved dates and settings are a panel over everything but the toolbar
-//    (`DuoPanel`). On the inner display, saved dates and settings take only the trailing side.
+//  - Planet details, saved dates, settings and Moon details are a panel over everything but
+//    the toolbar (`DuoPanel`). On the inner display, all but planet details take only the
+//    trailing side.
 //
 
 #if os(iOS)
@@ -96,6 +97,7 @@ struct DuoScreenView: View {
         // `.includingCurrentState` because this view replaces `SmallScreenView` after
         // launch, possibly once the controller is already ready.
         .environment(\.userInteractionHandler, UserInteractionHandler(owner: viewModel) { [viewModel] in viewModel.autoPlayInteractionOccurred() })
+        .sheet(item: $viewModel.orreryShareRequest) { ShareCardSheet(request: $0) }
         .contentLifecycle(viewModel: viewModel, observing: .includingCurrentState)
         .extendRangeToast(viewModel: viewModel) {
             withAnimation(viewModel.effectiveAnimation(reduceMotion: reduceMotion)) {

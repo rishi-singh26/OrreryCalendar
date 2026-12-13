@@ -20,8 +20,7 @@ final class WindowPresentationProbe {
 #else
     fileprivate weak var view: NSView?
     
-    /// Sheets and popovers. A popover is a child window of its own class; the other child
-    /// window here, the notification overlay, doesn't count.
+    /// Sheets and popovers. A popover is a child window of its own class.
     var isPresenting: Bool {
         guard let window = view?.window else { return false }
         return window.attachedSheet != nil
