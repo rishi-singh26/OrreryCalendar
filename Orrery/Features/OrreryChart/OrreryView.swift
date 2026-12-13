@@ -114,6 +114,9 @@ struct OrreryView: View {
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .accessibilityLabel(accessibilityLabel)
+        // A chart created after earlier date jumps mustn't treat them as pending, or
+        // its first snapshot change would ease instead of snapping.
+        .onAppear { seenDateChangeAnimationTrigger = dateChangeAnimationTrigger }
         .onChange(of: snapshot) { oldSnapshot, newSnapshot in
             guard let newSnapshot else { return }
             guard let oldSnapshot else {

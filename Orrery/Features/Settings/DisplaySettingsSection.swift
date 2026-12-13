@@ -28,10 +28,13 @@ struct DisplaySettingsSection: View {
                 Label("Sun Halo", systemImage: "sun.max.circle")
             }
             .settingChangeFeedback(showSunHalo)
-            Toggle(isOn: $showMoonSizeScrubber) {
-                Label("Moon Size Control", systemImage: "moonphase.first.quarter")
+            // Only the iPhone layouts have the Moon size control.
+            if DeviceType.isIphone {
+                Toggle(isOn: $showMoonSizeScrubber) {
+                    Label("Moon Size Control", systemImage: "moonphase.first.quarter")
+                }
+                .settingChangeFeedback(showMoonSizeScrubber)
             }
-            .settingChangeFeedback(showMoonSizeScrubber)
             Picker(selection: $appearanceMode) {
                 Label("System", systemImage: "iphone.gen2").tag(AppearanceMode.system)
                 Label("Light", systemImage: "sun.max").tag(AppearanceMode.light)

@@ -64,8 +64,8 @@ final class ContentViewModel {
     /// Range the leading-edge Moon-size scrubber's normalized (`0...1`) position
     /// maps onto — symmetric around the scrubber's default midpoint so a scrub of
     /// `0.5` reproduces `MoonPhaseRow`'s normal size (`1.0`) exactly; the low end
-    /// scales the Moon discs down to 75%, the high end up to 125%. Shared by
-    /// `SmallScreenView` and `LargeScreenView`.
+    /// scales the Moon discs down to 75%, the high end up to 125%. Used by the
+    /// iPhone layouts.
     private let moonSizeMultiplierRange: ClosedRange<CGFloat> = 0.75...1.25
     
     /// Maps the Moon-size scrubber's persisted `0...1` position (kept in
