@@ -282,23 +282,26 @@ private struct TrackpadPinchReader: NSViewRepresentable {
             monitor = nil
             guard window != nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .magnify) { [weak self] event in
-                MainActor.assumeIsolated {
-                    guard let self else { return event }
-                    return self.handle(event)
+                // Return a Sendable `Bool` out of the main-actor closure rather than the
+                // non-Sendable `NSEvent` itself.
+                let consumed = MainActor.assumeIsolated {
+                    self?.handle(event) ?? false
                 }
+                return consumed ? nil : event
             }
         }
-        
-        /// Returns `nil` for a pinch over this view, so nothing else acts on it too.
-        private func handle(_ event: NSEvent) -> NSEvent? {
+
+        /// Returns `true` for a pinch over this view, so the caller can swallow it and
+        /// nothing else acts on it too.
+        private func handle(_ event: NSEvent) -> Bool {
             guard let window, let source = event.window,
                   // The window itself, or the notification overlay covering it. Not a sheet.
                   source === window || source.parent === window
-            else { return event }
+            else { return false }
             let point = convert(window.convertPoint(fromScreen: source.convertPoint(toScreen: event.locationInWindow)), from: nil)
-            guard bounds.contains(point) else { return event }
+            guard bounds.contains(point) else { return false }
             onPinch?(event.magnification)
-            return nil
+            return true
         }
     }
 }
