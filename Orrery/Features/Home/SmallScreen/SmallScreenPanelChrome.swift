@@ -6,7 +6,7 @@
 #if os (iOS)
 import SwiftUI
 
-/// Shared chrome for `SmallScreenView`'s date picker/saved items/settings overlay panels: a
+/// Shared chrome for `SmallScreenView`'s date picker/saved items/settings/Moon details overlay panels: a
 /// fixed height, a top inset that clears the close button overlaid at `.topTrailing`, the
 /// close button itself, and the panel's open/close transition. The Planets panel
 /// (`PlanetDetailView`) builds its own equivalent chrome instead, since its title needs the

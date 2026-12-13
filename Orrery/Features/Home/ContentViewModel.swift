@@ -20,6 +20,8 @@ enum ControlPresentationState: Identifiable {
     case savedItems
     case datePicker
     case planets
+    /// Moon details and planet positions. iPhone layouts only.
+    case moonDetails
     case none
 }
 

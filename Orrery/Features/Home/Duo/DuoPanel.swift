@@ -17,7 +17,7 @@ extension ControlPresentationState {
     /// its toolbar button instead, in `DuoToolbar`.
     var isDuoPanel: Bool {
         switch self {
-        case .planets, .savedItems, .settings: true
+        case .planets, .savedItems, .settings, .moonDetails: true
         case .none, .datePicker: false
         }
     }
@@ -89,7 +89,7 @@ struct DuoPanel: View {
                     .allowsHitTesting(!isOpen)
                     .accessibilityHidden(isOpen)
 
-                // One card for all three, so switching between them only swaps its content.
+                // One card for all four, so switching between them only swaps its content.
                 content(for: state)
             }
             // With Reduce Motion the card changes size at once and only its content fades.
@@ -153,6 +153,15 @@ struct DuoPanel: View {
             chrome {
                 SettingsPanel()
                     .scrollContentBackground(.hidden)
+            }
+        case .moonDetails:
+            // Without `chrome`'s margins: those are for lists, and the sidebar has its own padding.
+            SmallScreenPanelChrome(
+                colorScheme: colorScheme,
+                transition: viewModel.effectiveTransition(reduceMotion: reduceMotion),
+                onClose: close
+            ) {
+                MoonDetailsPanelContent(viewModel: viewModel, snapshot: snapshot, colorScheme: colorScheme)
             }
         case .none, .datePicker:
             EmptyView()

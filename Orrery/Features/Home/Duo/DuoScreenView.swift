@@ -9,8 +9,9 @@
 //    the fold when the device is partially open.
 //  - Actions are standard toolbar items, so the system can move them to the side.
 //  - The date picker is a popover, which the system keeps clear of the fold.
-//  - Planet details, saved dates and settings are a panel over everything but the toolbar
-//    (`DuoPanel`). On the inner display, saved dates and settings take only the trailing side.
+//  - Planet details, saved dates, settings and Moon details are a panel over everything but
+//    the toolbar (`DuoPanel`). On the inner display, all but planet details take only the
+//    trailing side.
 //
 
 #if os(iOS)

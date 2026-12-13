@@ -59,8 +59,8 @@ struct DuoControlsPane: View {
         VStack(spacing: 8) {
             ZStack {
                 if let snapshot {
-                    MoonPhaseRow(
-                        moonPhaseDeg: snapshot.moonPhaseDeg, theme: theme,
+                    MoonPhaseButton(
+                        viewModel: viewModel, snapshot: snapshot, theme: theme,
                         sizeMultiplier: viewModel.moonSizeMultiplier(forScrub: moonSizeScrub),
                         horizontal: isMoonAreaWide
                     )

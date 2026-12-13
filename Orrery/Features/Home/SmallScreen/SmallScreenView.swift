@@ -90,7 +90,7 @@ struct SmallScreenView: View {
                 )
                 
                 if let snapshot {
-                    MoonPhaseRow(moonPhaseDeg: snapshot.moonPhaseDeg, theme: theme, sizeMultiplier: moonSizeMultiplier)
+                    MoonPhaseButton(viewModel: viewModel, snapshot: snapshot, theme: theme, sizeMultiplier: moonSizeMultiplier)
                 }
                 Spacer(minLength: 0)
             }
