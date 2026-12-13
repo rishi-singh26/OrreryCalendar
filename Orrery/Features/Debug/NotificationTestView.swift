@@ -109,7 +109,7 @@ struct NotificationTestView: View {
                     LabeledContent("In queue", value: "\(manager.queueCount)")
                 } footer: {
 #if os(macOS)
-                    Text("Notifications appear in the center of the screen.")
+                    Text("Notifications appear in the lower half of the screen.")
 #else
                     Text("Swipe a notification up to dismiss it. Notifications appear above this sheet.")
 #endif

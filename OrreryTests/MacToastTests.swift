@@ -41,9 +41,9 @@ struct MacToastTests {
         return ids.compactMap { presenter.window(for: $0) }
     }
     
-    private func isCentred(_ window: NSWindow) -> Bool {
+    private func isAtStart(_ window: NSWindow) -> Bool {
         guard let area = window.screen?.visibleFrame else { return false }
-        return abs(window.frame.midX - area.midX) <= 1 && abs(window.frame.midY - area.midY) <= 1
+        return abs(window.frame.midX - area.midX) <= 1 && abs(window.frame.midY - (area.minY + area.height / 4)) <= 1
     }
     
     @Test func aPostOpensOneWindowAndRemovingItClosesIt() async throws {
@@ -57,7 +57,8 @@ struct MacToastTests {
         #expect(NSApp.keyWindow === keyWindow)
         #expect(window.isExcludedFromWindowsMenu)
         
-        #expect(isCentred(window))
+        #expect(isAtStart(window))
+        #expect(window.hasShadow)
         // Stays in view when Orrery isn't the active app, on every Space.
         #expect(window.alphaValue == 1 && !window.hidesOnDeactivate && window.level.rawValue > NSWindow.Level.normal.rawValue)
         #expect(window.collectionBehavior.contains(.canJoinAllSpaces))
@@ -69,12 +70,14 @@ struct MacToastTests {
     
     @Test func longTextWrapsInsteadOfWidening() async throws {
         try await clear()
-        let long = String(repeating: "a long message that has to wrap ", count: 6)
+        let long = String(repeating: "a long message that has to wrap ", count: 12)
         let ids = [
             manager.showNotification(message: "short"),
             manager.showNotification(title: "Long", message: long),
         ]
         let result = try await windows(for: ids)
+        // A 200 by 186 card inside the 10 points left for its shadow.
+        #expect(result[0].frame.size == NSSize(width: 220, height: 206))
         #expect(result[1].frame.width <= 420)
         #expect(result[1].frame.height > result[0].frame.height)
         try await clear()
@@ -86,11 +89,11 @@ struct MacToastTests {
             && abs(other.frame.maxY - window.frame.maxY - MacToastPresenter.stagger) <= 1
     }
     
-    @Test func windowsAreStaggeredFromTheCentreNewestInFront() async throws {
+    @Test func windowsAreStaggeredFromTheStartNewestInFront() async throws {
         try await clear()
         let first = manager.showNotification(title: "First")
         let oldest = try #require(try await windows(for: [first]).first)
-        #expect(isCentred(oldest))
+        #expect(isAtStart(oldest))
         let second = manager.showNotification(title: "Second", message: "Taller")
         let middle = try #require(try await windows(for: [second]).first)
         let third = manager.showActionToast(title: "Third", systemImage: "gear", actionTitle: "Go", in: nil) {}
@@ -106,10 +109,10 @@ struct MacToastTests {
         try await wait { toastWindows.count == 2 }
         #expect([oldest.frame, newest.frame] == frames)
         
-        // With none left, the next is back in the centre.
+        // With none left, the next is back at the start.
         try await clear()
         let later = manager.showNotification(title: "Later")
-        #expect(isCentred(try #require(try await windows(for: [later]).first)))
+        #expect(isAtStart(try #require(try await windows(for: [later]).first)))
         try await clear()
     }
     
@@ -118,7 +121,7 @@ struct MacToastTests {
         let ids = (1...4).map { manager.showNotification(title: "Number \($0)") }
         let all = try await windows(for: ids)
         #expect(Set(all.map { "\($0.frame.minX) \($0.frame.maxY)" }).count == 4)
-        #expect(all.filter(isCentred).count == 1)
+        #expect(all.filter(isAtStart).count == 1)
         try await clear()
     }
     
@@ -143,7 +146,7 @@ struct MacToastTests {
         try await clear()
         manager.showToast(title: "Same text", type: .success, timing: .tenSeconds)
         let toast = try #require(manager.notificationQueue.last).id
-        let notification = manager.showNotification(title: "Same text", type: .success)
+        let notification = manager.showNotification(title: "Same text", type: .success, timing: .tenSeconds, autoDismiss: true)
         let pair = try await windows(for: [toast, notification])
         #expect(pair[0].frame.size == pair[1].frame.size)
         try await clear()
@@ -168,12 +171,7 @@ struct MacToastTests {
         try await wait { toastWindows.isEmpty }
     }
     
-    /// Clicks in the row of buttons at the bottom of the card, `fraction` of the way
-    /// across it. The row's middle is 40 above the window's bottom: 10 of window padding,
-    /// 14 of card padding, then half a button.
-    private func clickButtonRow(of window: NSWindow, at fraction: CGFloat) async throws {
-        let rowWidth = window.frame.width - 60
-        let point = NSPoint(x: 30 + rowWidth * fraction, y: 40)
+    private func click(_ window: NSWindow, at point: NSPoint) async throws {
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
             NSApp.postEvent(event, atStart: false)
@@ -181,29 +179,50 @@ struct MacToastTests {
         }
     }
     
-    @Test(arguments: [0.05, 0.5, 0.95])
-    func closeFillsTheWidthWhenThereIsNoAction(fraction: CGFloat) async throws {
+    /// The close button's middle is 34 in from the top right corner: 10 of window padding,
+    /// 10 to the button, then half of it.
+    private func clickCloseButton(of window: NSWindow) async throws {
+        try await click(window, at: NSPoint(x: window.frame.width - 34, y: window.frame.height - 34))
+    }
+    
+    @Test func theCloseButtonRemovesOneThatStays() async throws {
         try await clear()
         let id = manager.showNotification(title: "Title")
         let window = try #require(try await windows(for: [id]).first)
-        try await clickButtonRow(of: window, at: fraction)
+        try await clickCloseButton(of: window)
         try await wait { manager.notificationQueue.isEmpty && toastWindows.isEmpty }
     }
     
-    @Test func theActionIsOnTheRightAndCloseOnTheLeft() async throws {
+    @Test func oneThatClosesByItselfHasNoCloseButton() async throws {
+        try await clear()
+        let id = manager.showNotification(title: "Title", timing: .tenSeconds, autoDismiss: true)
+        let window = try #require(try await windows(for: [id]).first)
+        try await clickCloseButton(of: window)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(manager.notificationQueue.map(\.id) == [id])
+        try await clear()
+    }
+    
+    /// The action fills the width, 42 above the window's bottom: 10 of window padding, 16 of
+    /// card padding, then half a button.
+    @Test(arguments: [0.05, 0.5, 0.95])
+    func theActionFillsTheWidth(fraction: CGFloat) async throws {
         try await clear()
         var runs = 0
-        func post() async throws -> NSWindow {
-            let id = manager.showActionToast(title: "Title", systemImage: "gear", actionTitle: "Action", in: nil) { runs += 1 }
-            return try #require(try await windows(for: [id]).first)
-        }
-        
-        try await clickButtonRow(of: try await post(), at: 0.25)
+        let id = manager.showActionToast(title: "Title", systemImage: "gear", actionTitle: "Action", in: nil) { runs += 1 }
+        let window = try #require(try await windows(for: [id]).first)
+        try await click(window, at: NSPoint(x: 34 + (window.frame.width - 68) * fraction, y: 42))
+        try await wait { runs == 1 && toastWindows.isEmpty }
+    }
+    
+    @Test func closingAnActionToastDoesNotRunItsAction() async throws {
+        try await clear()
+        var runs = 0
+        let id = manager.showActionToast(title: "Title", systemImage: "gear", actionTitle: "Action", in: nil) { runs += 1 }
+        let window = try #require(try await windows(for: [id]).first)
+        try await clickCloseButton(of: window)
         try await wait { manager.notificationQueue.isEmpty && toastWindows.isEmpty }
         #expect(runs == 0)
-        
-        try await clickButtonRow(of: try await post(), at: 0.75)
-        try await wait { runs == 1 && toastWindows.isEmpty }
     }
     
     @Test func closingTheWindowRemovesTheNotification() async throws {

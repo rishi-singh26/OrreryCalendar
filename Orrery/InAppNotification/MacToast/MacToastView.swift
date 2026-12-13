@@ -42,24 +42,34 @@ private struct MacToastView: View {
     @State private var isVisible = false
     
     private var presenter: MacToastPresenter { .shared }
-    private let animation = Animation.easeInOut(duration: 0.25)
+    private let animation = Animation.easeInOut(duration: MacToastPresenter.fadeDuration)
     
     var body: some View {
-        CardLayout(minWidth: 220, maxWidth: 360, spacing: 18) {
+        // Nearly square, like Xcode's "Build Succeeded", growing for longer text or an action.
+        CardLayout(minWidth: 152, maxWidth: 280, minHeight: 130, spacing: 18) {
             Message()
-            Buttons()
+            if let actionTitle = toast.actionTitle {
+                ActionButton(actionTitle)
+            }
         }
-        .padding([.top, .horizontal], 20)
-        // Less than the other edges: the buttons' flat lower edge makes the same space
-        // look larger.
-        .padding(.bottom, 14)
+        .padding(.horizontal, 24)
+        // More at the top, where the close button is.
+        .padding(.top, 40)
+        .padding(.bottom, 16)
         .glassOrSurface(glass: .plain, material: .ultraThinMaterial, in: shape)
+        // Only one that stays needs closing: the others go by themselves.
+        .overlay(alignment: .topTrailing) {
+            if toast.dismissDuration == nil {
+                CloseButton()
+                    .padding(10)
+            }
+        }
         // Draggable by any part of the card but its buttons. The window never becomes key,
         // so it has to accept the click that would otherwise only activate it.
         .contentShape(shape)
         .gesture(WindowDragGesture())
         .allowsWindowActivationEvents(true)
-        // Room for the glass's shadow.
+        // Room for the glass's own shadow.
         .padding(10)
         .background(WindowReader { presenter.windowResolved($0, for: toast.id) })
         .opacity(isVisible ? 1 : 0)
@@ -70,7 +80,11 @@ private struct MacToastView: View {
                 dismiss()
                 return
             }
-            withAnimation(animation) { isVisible = true }
+            withAnimation(animation, completionCriteria: .logicallyComplete) {
+                isVisible = true
+            } completion: {
+                presenter.updateShadow(for: toast.id)
+            }
         }
         // Automatic dismissal after the toast's duration.
         .task {
@@ -95,26 +109,28 @@ private struct MacToastView: View {
     }
     
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
+        RoundedRectangle(cornerRadius: 28, style: .continuous)
     }
     
     private func Message() -> some View {
-        VStack(spacing: 15) {
+        VStack(spacing: 24) {
             if let symbol = toast.symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 50))
-                    .foregroundStyle(toast.type == .neutral ? Color.primary : toast.type.color)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 96, height: 84)
+                    .foregroundStyle(Color.secondary)
                     .accessibilityHidden(true)
             }
             
             VStack(spacing: 4) {
                 Text(toast.title)
-                    .font(.system(size: 16))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
                 
                 if let subtitle = toast.subtitle {
                     Text(subtitle)
-                        .font(.system(size: 12))
+                        .font(.system(size: 13))
                         .foregroundStyle(Color.secondary)
                 }
             }
@@ -123,61 +139,68 @@ private struct MacToastView: View {
         .accessibilityElement(children: .combine)
     }
     
-    /// "Close", with the action to its right when there is one.
-    private func Buttons() -> some View {
-        HStack(spacing: 10) {
-            CardButton("Close", isPrimary: false) {
-                InAppNotificationManager.shared.removeNotification(toast.id)
-            }
-            
-            if let actionTitle = toast.actionTitle {
-                CardButton(actionTitle, isPrimary: true) {
-                    presenter.performAction(of: toast.id)
-                }
-            }
+    private func CloseButton() -> some View {
+        AppButton {
+            InAppNotificationManager.shared.removeNotification(toast.id)
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Color.secondary)
+                .frame(width: 28, height: 28)
+                .glassOrSurface(glass: .interactive, in: Circle())
+                .contentShape(.circle)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
     }
     
     /// Drawn here rather than with a system button style: these windows never become key,
     /// where a prominent system button looks disabled.
-    private func CardButton(_ title: String, isPrimary: Bool, action: @escaping () -> Void) -> some View {
-        AppButton(action: action) {
+    private func ActionButton(_ title: String) -> some View {
+        AppButton {
+            presenter.performAction(of: toast.id)
+        } label: {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isPrimary ? Color.white : Color.primary)
+                .foregroundStyle(Color.white)
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity)
-                .frame(height: 32)
-                .background(isPrimary ? Color.accentColor : Color.primary.opacity(0.1), in: .capsule)
+                .frame(height: 28)
+                .background(Color.accentColor, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Puts the buttons under the message, both as wide as the message needs, within limits.
-/// A `VStack` can't do this: buttons that fill the width would stretch it to the limit.
-/// Nor would a `frame(maxWidth:)` cap it, as a window sized to its content measures long
-/// text as a single line.
+/// Puts the action under the message, both as wide as the message needs, within limits,
+/// and centred in any height left over. A `VStack` can't do this: a button that fills the
+/// width would stretch it to the limit. Nor would a `frame(maxWidth:)` cap it, as a window
+/// sized to its content measures long text as a single line.
 private struct CardLayout: Layout {
     let minWidth: CGFloat
     let maxWidth: CGFloat
+    let minHeight: CGFloat
     let spacing: CGFloat
     
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = width(for: subviews)
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0)))
+        return CGSize(width: width, height: max(height(of: subviews, width: width), minHeight))
     }
     
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let offered = ProposedViewSize(width: bounds.width, height: nil)
-        var y = bounds.minY
+        var y = bounds.minY + (bounds.height - height(of: subviews, width: bounds.width)) / 2
         for subview in subviews {
             subview.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: offered)
             y += subview.sizeThatFits(offered).height + spacing
         }
+    }
+    
+    private func height(of subviews: Subviews, width: CGFloat) -> CGFloat {
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return heights.reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0))
     }
     
     /// The message's width, which is the first subview's.

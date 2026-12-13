@@ -13,7 +13,6 @@ import Foundation
 struct MacToast: Identifiable, Codable, Hashable {
     /// The id of the notification in `InAppNotificationManager`'s queue.
     let id: UUID
-    let type: NotificationType
     let symbol: String?
     let title: String
     let subtitle: String?
@@ -24,7 +23,6 @@ struct MacToast: Identifiable, Codable, Hashable {
     
     init(_ notification: InAppNotification) {
         id = notification.id
-        type = notification.type
         actionTitle = notification.action?.title
         dismissDuration = notification.autoDismiss ? Double(notification.timing.rawValue) : nil
         
