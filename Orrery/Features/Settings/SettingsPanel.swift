@@ -16,7 +16,6 @@ struct SettingsPanel: View {
             DisplaySettingsSection()
             AutoPlaySettingsSection()
             ScrubberSettingsSection()
-            PlanetDetailSettingsSection()
             DateRangeSettingsSection()
             UpdateSettingsSection(foundUpdate: $foundUpdate)
 #if os(iOS)

@@ -16,7 +16,6 @@ enum AppStorageKeys {
     static let rangeYears = "rangeYears"
     static let boundaryTickFrequency = "boundaryTickFrequency"
     static let selectedPlanetIndex = "selectedPlanetIndex"
-    static let syncPlanetDetailDate = "syncPlanetDetailDate"
     static let hapticsEnabled = "hapticsEnabled"
     static let autoPlayEnabled = "autoPlayEnabled"
     static let autoPlayRate = "autoPlayRate"

@@ -11,8 +11,7 @@ struct LargeScreenTimelineBar: View {
     @AppStorage(AppStorageKeys.autoPlayRate) private var autoPlayRate: AutoPlayRate = AutoPlayRate.defaultRate
     
     let viewModel: ContentViewModel
-    /// The date the timeline scrubs: the main selection, or the Planets page's own date
-    /// when "Sync Planet Detail Date" is off.
+    /// The date the timeline scrubs: the main selection.
     @Binding var date: Date
     /// Moves to a date picked with the Today button.
     let jump: (Date) -> Void

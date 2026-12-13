@@ -20,13 +20,9 @@ struct LargeScreenView: View {
     @AppStorage(AppStorageKeys.showLabels) private var showLabels = true
     @AppStorage(AppStorageKeys.showSunHalo) private var showSunHalo = true
     @AppStorage(AppStorageKeys.autoPlayEnabled) private var autoPlayEnabled = true
-    @AppStorage(AppStorageKeys.syncPlanetDetailDate) private var syncPlanetDetailDate = true
     @AppStorage(AppStorageKeys.selectedPlanetIndex) private var selectedPlanetIndex: Int = 2
     
     @State private var viewModel = ContentViewModel()
-    /// The Planets page's own date, used while "Sync Planet Detail Date" is off. Re-seeded
-    /// from the main selection each time the page opens.
-    @State private var planetDate = UTCDay.todayAsUTCMidnight()
     @State private var width: CGFloat = 0
     /// The sheet standing in for the sidebar in compact windows.
     @State private var showSidebarSheet = false
@@ -46,11 +42,6 @@ struct LargeScreenView: View {
 #else
         false
 #endif
-    }
-    
-    /// Whether the Planets page is showing a date of its own.
-    private var usesPlanetDate: Bool {
-        viewModel.showPlanetsView && !syncPlanetDetailDate
     }
     
     var body: some View {
@@ -120,9 +111,6 @@ struct LargeScreenView: View {
         // An 800 x 800 window: macOS adds the 52pt title bar on top of this height.
         .frame(minWidth: 800, minHeight: 748)
 #endif
-        .onChange(of: viewModel.showPlanetsView) { _, isShown in
-            if isShown { planetDate = viewModel.selectedDate }
-        }
         // `.includingCurrentState` because the controller is shared across windows: a window
         // opened after it's already ready never sees these values change, so it must
         // seed its selection and range thresholds from the current values on mount.
@@ -136,7 +124,7 @@ struct LargeScreenView: View {
     private func PageContent(snapshot: DaySnapshot?, theme: ThemeColors) -> some View {
         if viewModel.showPlanetsView {
             LargeScreenPlanetsPage(
-                date: usesPlanetDate ? dataController.clampedDate(planetDate) : viewModel.selectedDate,
+                date: viewModel.selectedDate,
                 theme: theme,
                 isCompact: isCompact,
                 shareTrigger: viewModel.planetShareTrigger
@@ -177,18 +165,9 @@ struct LargeScreenView: View {
     private func TimelineBar(snapshot: DaySnapshot?, theme: ThemeColors) -> some View {
         LargeScreenTimelineBar(
             viewModel: viewModel,
-            date: usesPlanetDate
-                ? Binding(get: { planetDate }, set: { planetDate = dataController.clampedDate($0) })
-                : viewModel.dateBinding(dataController: dataController),
-            jump: { date in
-                if usesPlanetDate {
-                    planetDate = dataController.clampedDate(date)
-                } else {
-                    viewModel.jumpToDate(date, dataController: dataController)
-                }
-            },
-            // Auto Play moves the main date only, but stays pausable if it's already running.
-            showsPlayButton: autoPlayEnabled && (!usesPlanetDate || viewModel.autoPlay.isPlaying),
+            date: viewModel.dateBinding(dataController: dataController),
+            jump: { viewModel.jumpToDate($0, dataController: dataController) },
+            showsPlayButton: autoPlayEnabled,
             hasData: snapshot != nil,
             isCompact: isCompact,
             theme: theme,

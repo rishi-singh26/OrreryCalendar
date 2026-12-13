@@ -44,9 +44,11 @@ struct LargeScreenSidebar: View {
                 }
             }
             
-            Text(moon.nextPhaseText)
-                .font(.footnote)
-                .foregroundStyle(theme.muted)
+            if let nextPhase = moon.nextPhaseText {
+                Text(nextPhase)
+                    .font(.footnote)
+                    .foregroundStyle(theme.muted)
+            }
         }
         .padding(.horizontal, 6)
     }

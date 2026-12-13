@@ -176,6 +176,8 @@ struct USDZRenderView: View {
     private func loadModel(named name: String) async {
         do {
             let model = try await Self.loadContainer(named: name)
+            // Another planet was picked while this one loaded.
+            guard !Task.isCancelled else { return }
             baseScale = model.baseScale
             model.container.transform.scale = SIMD3(repeating: baseScale * userScale)
             model.container.transform.rotation = orientation
@@ -294,12 +296,12 @@ private struct TrackpadPinchReader: NSViewRepresentable {
         /// Returns `true` for a pinch over this view, so the caller can swallow it and
         /// nothing else acts on it too.
         private func handle(_ event: NSEvent) -> Bool {
-            guard let window, let source = event.window,
-                  // The window itself, or the notification overlay covering it. Not a sheet.
-                  source === window || source.parent === window
-            else { return false }
-            let point = convert(window.convertPoint(fromScreen: source.convertPoint(toScreen: event.locationInWindow)), from: nil)
-            guard bounds.contains(point) else { return false }
+            // Not a popover or sheet over the window.
+            guard let window, event.window === window else { return false }
+            // Not where the model has scrolled out of view. `visibleRect` alone can reach
+            // past the view's own edges.
+            let shown = bounds.intersection(visibleRect)
+            guard shown.contains(convert(event.locationInWindow, from: nil)) else { return false }
             onPinch?(event.magnification)
             return true
         }

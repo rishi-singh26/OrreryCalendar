@@ -50,14 +50,15 @@ struct MoonSummary {
         return "\(Int((au * Self.kmPerAU).rounded()).formatted()) km"
     }
     
-    /// Whichever of the full or new moon comes first.
-    var nextPhaseText: String {
-        let daysToNew = Self.synodicMonthDays - ageDays
-        var daysToFull = Self.synodicMonthDays / 2 - ageDays
-        if daysToFull < 0 { daysToFull += Self.synodicMonthDays }
+    /// Whichever of the full or new moon comes first, e.g. "Full Moon in 3 days".
+    var nextPhaseText: String? {
+        guard let toFull = try? AstronomyEngine.daysUntilMoonPhase(180, after: snapshot.date),
+              let toNew = try? AstronomyEngine.daysUntilMoonPhase(0, after: snapshot.date) else { return nil }
         
-        let isFullNext = daysToFull < daysToNew
-        let days = max(1, Int((isFullNext ? daysToFull : daysToNew).rounded()))
-        return "\(isFullNext ? "Full" : "New") Moon in \(days) \(days == 1 ? "day" : "days")"
+        let isFullNext = toFull < toNew
+        // Calendar days from the selected one: an event later that same day is "today".
+        let days = Int(isFullNext ? toFull : toNew)
+        let when = days == 0 ? "today" : "in \(days) \(days == 1 ? "day" : "days")"
+        return "\(isFullNext ? "Full" : "New") Moon \(when)"
     }
 }

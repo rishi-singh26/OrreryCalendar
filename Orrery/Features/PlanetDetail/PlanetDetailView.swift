@@ -35,16 +35,6 @@ struct PlanetDetailView: View {
     @AppStorage(AppStorageKeys.selectedPlanetIndex) private var selectedPlanetIndex: Int = 2
     @State private var tabs: [GlassSegmentedControl.Tab] = PlanetConfig.all.map { .init(title: $0.displayName) }
     
-    /// When on, `dateBinding` below reads/writes `selectedDate` directly, so this view's
-    /// scrubber and the caller's date selection stay in sync. When off, it reads/writes
-    /// `localDate` instead, so scrubbing here never changes the caller's date (and vice versa).
-    @AppStorage(AppStorageKeys.syncPlanetDetailDate) private var syncPlanetDetailDate = true
-    /// Backing date used when `syncPlanetDetailDate` is off. Seeded from `selectedDate` at
-    /// init, so this view starts in step with the caller's date every time it's shown —
-    /// since it's constructed fresh each time it's presented, that init also re-seeds this
-    /// on every reopen.
-    @State private var localDate: Date
-    
     init(selectedDate: Binding<Date>, theme: ThemeColors, onClose: @escaping () -> Void, modelHeightFraction: CGFloat? = nil, isOnGlass: Bool = false, showsShareButton: Bool = true, shareTrigger: Int = 0) {
         self.modelHeightFraction = modelHeightFraction
         self.isOnGlass = isOnGlass
@@ -53,7 +43,6 @@ struct PlanetDetailView: View {
         self._selectedDate = selectedDate
         self.theme = theme
         self.onClose = onClose
-        self._localDate = State(initialValue: selectedDate.wrappedValue)
     }
     
     private var selectedPlanet: PlanetConfig {
@@ -64,24 +53,8 @@ struct PlanetDetailView: View {
         selectedPlanet.displayName
     }
     
-    /// The date this view displays — `selectedDate` when synced, `localDate` otherwise.
-    private var effectiveDate: Date {
-        syncPlanetDetailDate ? selectedDate : localDate
-    }
-    
-    /// The binding handed to the scrub timeline below.
-    private var dateBinding: Binding<Date> {
-        guard syncPlanetDetailDate else {
-            return Binding(
-                get: { localDate },
-                set: { localDate = dataController.clampedDate($0) }
-            )
-        }
-        return $selectedDate
-    }
-    
     private var measurements: [PlanetMeasurement] {
-        PlanetMeasurementsProvider.measurements(for: selectedPlanet, on: effectiveDate)
+        PlanetMeasurementsProvider.measurements(for: selectedPlanet, on: selectedDate)
     }
     
     var body: some View {
@@ -109,7 +82,7 @@ struct PlanetDetailView: View {
                     .padding(.vertical, 5)
                     
                     ScrubTimelineView(
-                        selectedDate: dateBinding,
+                        selectedDate: $selectedDate,
                         minDate: dataController.startDate,
                         maxDate: dataController.endDate,
                         theme: theme,
@@ -134,7 +107,7 @@ struct PlanetDetailView: View {
                 let font: Font = DeviceType.isIphone ? .subheadline : .title
                 HStack {
                     // Shrinks rather than wraps: the buttons leave little room on a narrow iPhone.
-                    SelectedDateTitleText(date: effectiveDate, font: font.bold().monospaced())
+                    SelectedDateTitleText(date: selectedDate, font: font.bold().monospaced())
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     
@@ -168,21 +141,13 @@ struct PlanetDetailView: View {
         }
         .onChange(of: shareTrigger) { _, _ in share() }
         .sheet(item: $shareRequest) { ShareCardSheet(request: $0) }
-        // `localDate` isn't routed through the caller's clamping, so keep it inside
-        // the cached range if that range changes underneath it.
-        .onChange(of: dataController.startDate) { _, _ in
-            localDate = dataController.clampedDate(localDate)
-        }
-        .onChange(of: dataController.endDate) { _, _ in
-            localDate = dataController.clampedDate(localDate)
-        }
     }
     
     private func share() {
         shareRequest = PlanetShareRequest(
             planet: selectedPlanet,
-            date: effectiveDate,
-            value: dataController.snapshot(for: effectiveDate)?.planetValue(named: selectedPlanet.name),
+            date: selectedDate,
+            value: dataController.snapshot(for: selectedDate)?.planetValue(named: selectedPlanet.name),
             colorScheme: colorScheme,
             pose: pose
         )

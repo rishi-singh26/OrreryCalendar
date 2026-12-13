@@ -121,6 +121,20 @@ public enum AstronomyEngine {
         return result.angle
     }
 
+    /// Days from `date` until the Moon's phase angle next reaches `phaseDeg`
+    /// (0 = new moon, 180 = full moon).
+    public static func daysUntilMoonPhase(_ phaseDeg: Double, after date: Date) throws -> Double {
+        let start = time(for: date)
+        // Longer than any lunar month, so there's always one to find.
+        let result = Astronomy_SearchMoonPhase(phaseDeg, start.raw, 40)
+        guard result.status == ASTRO_SUCCESS else {
+            throw AstronomyEngineError.computationFailed(
+                "Astronomy_SearchMoonPhase failed with status \(result.status.rawValue)"
+            )
+        }
+        return result.time.ut - start.raw.ut
+    }
+
     /// Heliocentric Cartesian position of `body` at `time`, in AU. Private — an
     /// implementation detail of `distance(from:to:)` below, not a public primitive on
     /// its own.
