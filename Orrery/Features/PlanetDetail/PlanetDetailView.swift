@@ -144,11 +144,11 @@ struct PlanetDetailView: View {
                         }
                         .accessibilityLabel(isPlaying ? "Pause" : "Play")
                     }
+                    .buttonStyle(.plain)
                     .foregroundStyle(.primary)
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                     .glassOrSurface(glass: .interactive, in: .capsule)
-                    
                     
                     GlassButton(systemName: "xmark", size: 45) {
                         onClose()
