@@ -104,7 +104,7 @@ struct OnboardingView: View {
     private var agreement: some View {
         // Built as a `String` first. A literal passed straight to `LocalizedStringKey`
         // keeps each interpolated URL as a placeholder, so the links go nowhere.
-        let markdown = "By using Orrery, you agree to\n**[Privacy Policy](\(AboutView.privacyPolicyURL.absoluteString))** and **[Terms of Service](\(AboutView.termsOfServiceURL.absoluteString))**"
+        let markdown = "By using Orrery, you agree to\n**[Privacy Policy](\(AppLinks.privacyPolicyURL.absoluteString))** and **[Terms of Service](\(AppLinks.termsOfServiceURL.absoluteString))**"
 
         return Text(LocalizedStringKey(markdown))
             .font(.footnote)

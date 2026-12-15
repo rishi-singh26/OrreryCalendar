@@ -120,7 +120,7 @@ struct AcknowledgementsView: View {
                     }
                 }
 
-                Text("Orrery’s [source code](\(AboutView.sourceCodeURL.absoluteString)) is released under the [MIT License](\(AboutView.licenseURL.absoluteString)). It builds on the work below, with thanks to the people who made it.")
+                Text("Orrery’s [source code](\(AppLinks.sourceCodeURL.absoluteString)) is released under the [MIT License](\(AppLinks.licenseURL.absoluteString)). It builds on the work below, with thanks to the people who made it.")
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
