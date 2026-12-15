@@ -34,11 +34,11 @@ struct MoonSizeScrubberNotch: View {
                 visibleTickCount: 12,
                 tickThickness: 2,
                 tickLength: 16,
+                scrollAreaWidth: 36,
                 dimColor: theme.ink.opacity(0.5),
                 accentColor: .accentColor,
                 accessibilityLabel: "Moon size"
             )
-            .padding(.horizontal, 10)
         }
     }
 }

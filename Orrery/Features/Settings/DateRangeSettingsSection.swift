@@ -90,8 +90,9 @@ enum DateRangeUpdate {
     static func start(
         years: Int,
         dataController: DataController,
-        notifications: InAppNotificationManager = .shared
+        notifications: InAppNotificationManager? = nil
     ) -> Task<Void, Never>? {
+        let notifications = notifications ?? .shared
         guard let task = dataController.setRange(toYears: years) else { return nil }
         let computingID = notifications.showNotification(message: computingMessage, type: .info)
         return Task { @MainActor in

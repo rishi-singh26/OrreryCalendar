@@ -46,6 +46,8 @@ struct VerticalScrubber: View {
     var visibleTickCount: Int
     var tickThickness: CGFloat
     var tickLength: CGFloat
+    /// Width of the touchable scroll area; the ticks stay `tickLength` wide, centered in it.
+    var scrollAreaWidth: CGFloat
     var minorLengthProgress: CGFloat
     var dimColor: Color
     var accentColor: Color
@@ -80,6 +82,7 @@ struct VerticalScrubber: View {
         visibleTickCount: Int = 12,
         tickThickness: CGFloat = 1.5,
         tickLength: CGFloat = 18,
+        scrollAreaWidth: CGFloat? = nil,
         minorLengthProgress: CGFloat = 0.55,
         dimColor: Color = .primary.opacity(0.3),
         accentColor: Color = .accentColor,
@@ -90,6 +93,7 @@ struct VerticalScrubber: View {
         self.visibleTickCount = visibleTickCount
         self.tickThickness = tickThickness
         self.tickLength = tickLength
+        self.scrollAreaWidth = max(scrollAreaWidth ?? tickLength, tickLength)
         self.minorLengthProgress = minorLengthProgress
         self.dimColor = dimColor
         self.accentColor = accentColor
@@ -115,7 +119,7 @@ struct VerticalScrubber: View {
     /// Converts a normalized `0...1` value into a display index — ticks are laid
     /// out top (index `0`, value `1`) to bottom (index `maxIndex`, value `0`),
     /// matching `value`'s bottom-is-0/top-is-1 convention.
-    private static func displayIndex(forValue v: CGFloat, tickCount: Int) -> Int {
+    static func displayIndex(forValue v: CGFloat, tickCount: Int) -> Int {
         let maxIndex = max(tickCount - 1, 1)
         let valueIndex = Int((min(max(v, 0), 1) * CGFloat(maxIndex)).rounded())
         return maxIndex - valueIndex
@@ -125,9 +129,14 @@ struct VerticalScrubber: View {
         Self.displayIndex(forValue: v, tickCount: tickCount)
     }
     
+    /// Inverse of `displayIndex(forValue:tickCount:)`.
+    static func value(forDisplayIndex index: Int, tickCount: Int) -> CGFloat {
+        let maxIndex = max(tickCount - 1, 1)
+        return CGFloat(maxIndex - index) / CGFloat(maxIndex)
+    }
+    
     private func value(forDisplayIndex index: Int) -> CGFloat {
-        let valueIndex = maxIndex - index
-        return CGFloat(valueIndex) / CGFloat(maxIndex)
+        Self.value(forDisplayIndex: index, tickCount: tickCount)
     }
     
     private var accessibilityValueText: String {
@@ -143,7 +152,7 @@ struct VerticalScrubber: View {
                     tickView(index)
                 }
             }
-            .frame(width: tickLength)
+            .frame(width: scrollAreaWidth)
             .contentShape(.rect)
             .scrollTargetLayout()
         }
@@ -195,7 +204,7 @@ struct VerticalScrubber: View {
                 }
             }
         }
-        .frame(width: tickLength)
+        .frame(width: scrollAreaWidth)
         .task {
             guard !isInitialSetupDone else { return }
             
@@ -239,7 +248,7 @@ struct VerticalScrubber: View {
         Rectangle()
             .fill(isInside ? accentColor : dimColor)
             .frame(width: tickLength * lengthProgress, height: tickThickness)
-            .frame(width: tickLength, height: tickSlotHeight)
+            .frame(width: scrollAreaWidth, height: tickSlotHeight)
             .animation(isInside || !isInitialSetupDone ? .none : animation, value: isInside)
     }
     

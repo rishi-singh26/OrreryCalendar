@@ -74,8 +74,8 @@ final class ExternalLinkConfirmer {
     private(set) var pendingURL: URL?
     private let actions: ExternalLinkActions
 
-    init(actions: ExternalLinkActions = .live) {
-        self.actions = actions
+    init(actions: ExternalLinkActions? = nil) {
+        self.actions = actions ?? .live
     }
 
     /// Returns `true` when the link is held back for confirmation.
