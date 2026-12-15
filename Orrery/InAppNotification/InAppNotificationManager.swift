@@ -79,8 +79,7 @@ class InAppNotificationManager: ObservableObject {
             windowID: targetWindowID
         )
         
-        // Add to queue
-        notificationQueue.append(notification)
+        post(notification)
         return notification.id
     }
     
@@ -99,8 +98,7 @@ class InAppNotificationManager: ObservableObject {
             windowID: targetWindowID
         )
         
-        // Add to queue
-        notificationQueue.append(notification)
+        post(notification)
     }
     
     /// Shows a toast with an action button. It stays until the user taps the button or
@@ -132,8 +130,21 @@ class InAppNotificationManager: ObservableObject {
         )
         
         notificationQueue.removeAll { $0.mode == .actionToast && $0.windowID == target }
-        notificationQueue.append(notification)
+        post(notification)
         return notification.id
+    }
+    
+    private func post(_ notification: InAppNotification) {
+        notificationQueue.append(notification)
+        announce(notification)
+    }
+    
+    /// Notifications are in windows of their own, so VoiceOver wouldn't otherwise mention
+    /// them.
+    private func announce(_ notification: InAppNotification) {
+        let text = [notification.title, notification.message].compactMap { $0 }.joined(separator: ". ")
+        guard !text.isEmpty else { return }
+        AccessibilityNotification.Announcement(text).post()
     }
     
     // Clear all notifications (current and queued)
