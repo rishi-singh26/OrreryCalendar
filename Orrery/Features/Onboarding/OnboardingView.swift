@@ -25,6 +25,11 @@ struct OnboardingView: View {
     @State private var showFooter = false
 
     var body: some View {
+        bodyContent.confirmExternalLinks()
+    }
+
+    @ViewBuilder
+    private var bodyContent: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

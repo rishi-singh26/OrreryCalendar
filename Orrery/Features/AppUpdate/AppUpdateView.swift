@@ -11,13 +11,18 @@ struct AppUpdateView: View {
     let update: AppUpdate
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    @State private var linkConfirmer = ExternalLinkConfirmer()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The sheet can be presented from above the app's `ThemeReader`, so it applies the
     /// Appearance setting itself.
     @AppStorage(AppStorageKeys.appearanceMode) private var appearanceMode: AppearanceMode = .system
 
     var body: some View {
+        bodyContent.confirmExternalLinks(linkConfirmer)
+    }
+
+    @ViewBuilder
+    private var bodyContent: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 15) {
@@ -104,16 +109,7 @@ struct AppUpdateView: View {
 #endif
 
     private func openStore() {
-        openURL(update.storeURL) { accepted in
-            if accepted {
-                dismiss()
-            } else {
-                InAppNotificationManager.shared.showToast(
-                    title: "Couldn't open the App Store.",
-                    type: .error
-                )
-            }
-        }
+        linkConfirmer.request(update.storeURL)
     }
 }
 

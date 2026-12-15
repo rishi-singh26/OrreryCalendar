@@ -14,7 +14,7 @@ struct AboutView: View {
     static let windowID = "about"
 #endif
 
-    @Environment(\.openURL) private var openURL
+    @State private var linkConfirmer = ExternalLinkConfirmer()
     @Environment(\.requestReview) private var requestReview
     @Environment(\.dismiss) private var dismiss
 #if os(macOS)
@@ -27,6 +27,11 @@ struct AboutView: View {
     @AppStorage(AppStorageKeys.appearanceMode) private var appearanceMode: AppearanceMode = .system
 
     var body: some View {
+        bodyContent.confirmExternalLinks(linkConfirmer)
+    }
+
+    @ViewBuilder
+    private var bodyContent: some View {
 #if os(macOS)
         content
             .frame(minWidth: 380, idealWidth: 380, minHeight: 460, idealHeight: 620)
@@ -149,14 +154,7 @@ struct AboutView: View {
     }
 
     private func open(_ url: URL) {
-        openURL(url) { accepted in
-            if !accepted {
-                InAppNotificationManager.shared.showToast(
-                    title: "Couldn't open the link.",
-                    type: .error
-                )
-            }
-        }
+        linkConfirmer.request(url)
     }
 }
 
