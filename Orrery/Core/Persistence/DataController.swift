@@ -32,6 +32,10 @@ final class DataController {
     private let io: DataStoreIO
     private var bootstrapTask: Task<Void, Never>?
     
+    /// Test seam: when set, the next store rebuilds throw it, to exercise the failure path
+    /// (which otherwise needs a disk or compute failure).
+    var injectedRebuildError: (any Error)?
+    
     /// Years currently covered on each side of today, rounded down — used to render
     /// e.g. "±10 years" in Settings.
     var coveredYears: Int {
@@ -261,6 +265,7 @@ final class DataController {
     
     /// Assembles the blob for `start...end` off the main actor, persists it, then publishes it.
     private func rebuildStore(from start: Date, through end: Date, reusing cached: PackedPlanetData.Cached?) async throws {
+        if let injectedRebuildError { throw injectedRebuildError }
         let packed = try await Task.detached(priority: .userInitiated) {
             try PackedPlanetData.assemble(from: start, through: end, reusing: cached)
         }.value

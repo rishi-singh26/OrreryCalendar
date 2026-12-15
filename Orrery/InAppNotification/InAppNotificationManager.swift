@@ -27,7 +27,8 @@ class InAppNotificationManager: ObservableObject {
         lastActiveWindowID ?? registeredWindowIDs.first
     }
     
-    private init() {}
+    /// Internal so tests can use an isolated instance; the app uses `shared`.
+    init() {}
     
     /// Called by a window's overlay when it attaches. Adopts notifications posted before
     /// any window was registered (e.g. during launch).
