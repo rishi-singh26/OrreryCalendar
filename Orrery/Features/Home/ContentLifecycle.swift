@@ -40,7 +40,20 @@ private struct ContentLifecycleModifier: ViewModifier {
             .onChange(of: autoPlayEnabled) { _, enabled in
                 if !enabled { viewModel.autoPlay.stop() }
             }
-            .onChange(of: autoPlayRate, initial: true) { _, newValue in viewModel.autoPlay.rate = newValue }
+            .onChange(of: autoPlayRate, initial: true) { _, newValue in
+                viewModel.autoPlay.rate = newValue
+                #if os(iOS)
+                // Announce speed changes made while playing. iOS/iPadOS only: on macOS the
+                // menu already shows descriptive options.
+                guard viewModel.autoPlay.isPlaying else { return }
+                InAppNotificationManager.shared.showNotification(
+                    message: "Auto Play speed changed to \(newValue.label)",
+                    type: .info,
+                    timing: .medium,
+                    autoDismiss: true
+                )
+                #endif
+            }
             .onChange(of: autoPlayDirection, initial: true) { _, newValue in viewModel.autoPlay.direction = newValue }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { viewModel.autoPlay.stop() }
