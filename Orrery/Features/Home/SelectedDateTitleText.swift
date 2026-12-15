@@ -27,6 +27,7 @@ struct SelectedDateTitleText: View {
             .font(font)
             .kerning(-1)
             .foregroundStyle(.primary)
+            .accessibilityIdentifier("Selected date")
     }
     
     /// The plain formatted string, for callers that need text rather than a `View` —

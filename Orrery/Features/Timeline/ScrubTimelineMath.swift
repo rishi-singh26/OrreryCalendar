@@ -47,20 +47,29 @@ enum BoundaryTickFrequency: String, CaseIterable, Identifiable {
 }
 
 enum ScrubTimelineMath {
+    private static let secondsPerDay: TimeInterval = 86_400
+    
+    /// UTC calendar day number (days since 1970-01-01) containing `date`. UTC has no
+    /// DST, so every day is exactly 86,400 s and plain arithmetic matches the `Calendar`
+    /// result — without a `Calendar` call. This sits on the scrub hot path (several
+    /// calls per scrolled day), where the `Calendar` round-trips were measurable.
+    private static func dayNumber(of date: Date) -> Int {
+        Int((date.timeIntervalSince1970 / secondsPerDay).rounded(.down))
+    }
+    
     /// Whole UTC days spanned by `minDate...maxDate`, clamped to be non-negative.
     static func dayCount(minDate: Date, maxDate: Date) -> Int {
-        max((try? UTCDay.dayCount(from: minDate, to: maxDate)) ?? 0, 0)
+        max(dayNumber(of: maxDate) - dayNumber(of: minDate), 0)
     }
     
     /// Day-offset index for `date` relative to `minDate`, clamped to `0...dayCount`.
     static func index(for date: Date, minDate: Date, dayCount: Int) -> Int {
-        let days = (try? UTCDay.dayCount(from: minDate, to: date)) ?? 0
-        return max(min(days, dayCount), 0)
+        max(min(dayNumber(of: date) - dayNumber(of: minDate), dayCount), 0)
     }
     
-    /// The `Date` `index` whole days after `minDate`.
+    /// The UTC-midnight `Date` `index` whole days after `minDate`'s day.
     static func date(forIndex index: Int, minDate: Date) -> Date {
-        UTCDay.calendar.date(byAdding: .day, value: index, to: minDate) ?? minDate
+        Date(timeIntervalSince1970: TimeInterval(dayNumber(of: minDate) + index) * secondsPerDay)
     }
     
     /// All tick indices (day offsets from `minDate`) that count as a "boundary" tick
@@ -164,5 +173,22 @@ extension ScrollPhase {
     /// that stale index would undo the new date — so only user-driven scrolls may write back.
     var isUserDriven: Bool {
         self == .tracking || self == .interacting || self == .decelerating
+    }
+}
+
+/// Single-entry cache for a timeline's boundary-tick set. `ScrubTimelineView.init` runs
+/// on every parent re-render (i.e. every scrubbed day, since `selectedDate` changes), so
+/// the set can't be rebuilt there; this holds it until `minDate`, `maxDate` or the
+/// frequency actually change. Reference type so it can live in `@State` and be
+/// mutated from `body` without triggering invalidation.
+final class BoundaryIndexCache {
+    private var key: (Date, Date, BoundaryTickFrequency)?
+    private var cached: Set<Int> = []
+    
+    func indices(minDate: Date, maxDate: Date, frequency: BoundaryTickFrequency) -> Set<Int> {
+        if let key, key.0 == minDate, key.1 == maxDate, key.2 == frequency { return cached }
+        cached = ScrubTimelineMath.boundaryIndices(minDate: minDate, maxDate: maxDate, frequency: frequency)
+        key = (minDate, maxDate, frequency)
+        return cached
     }
 }
