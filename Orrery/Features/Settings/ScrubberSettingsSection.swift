@@ -6,10 +6,23 @@
 //
 
 import SwiftUI
+#if os(iOS)
+import CoreHaptics
+#endif
 
 struct ScrubberSettingsSection: View {
     @AppStorage(AppStorageKeys.boundaryTickFrequency) private var boundaryTickFrequency: BoundaryTickFrequency = .defaultFrequency
     @AppStorage(AppStorageKeys.hapticsEnabled) private var hapticsEnabled = true
+    
+    /// Some iPads have no haptic engine. macOS has no public capability check, so the
+    /// toggle stays (the trackpad is the haptic source there).
+    private var supportsHaptics: Bool {
+#if os(iOS)
+        CHHapticEngine.capabilitiesForHardware().supportsHaptics
+#else
+        true
+#endif
+    }
     
     var body: some View {
         Section {
@@ -22,14 +35,18 @@ struct ScrubberSettingsSection: View {
             }
             .settingChangeFeedback(boundaryTickFrequency)
             
-            Toggle(isOn: $hapticsEnabled) {
-                Label("Haptic Feedback", systemImage: "lightspectrum.horizontal")
+            if supportsHaptics {
+                Toggle(isOn: $hapticsEnabled) {
+                    Label("Haptic Feedback", systemImage: "lightspectrum.horizontal")
+                }
+                .settingChangeFeedback(hapticsEnabled)
             }
-            .settingChangeFeedback(hapticsEnabled)
         } header: {
             Text("Scrubber")
         } footer: {
-            Text("Vibration feedback when scrubbing dates, tapping buttons, switching tabs and swiping app icons.")
+            if supportsHaptics {
+                Text("Vibration feedback when scrubbing dates, tapping buttons, switching tabs and swiping app icons.")
+            }
         }
         .tint(.accentColor)
     }

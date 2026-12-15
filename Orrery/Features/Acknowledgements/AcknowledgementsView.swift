@@ -22,7 +22,7 @@ struct AcknowledgementsView: View {
 #endif
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    @State private var linkConfirmer = ExternalLinkConfirmer()
     /// The sheet or window is outside the app's `ThemeReader`, so it applies the
     /// Appearance setting itself.
     @AppStorage(AppStorageKeys.appearanceMode) private var appearanceMode: AppearanceMode = .system
@@ -78,6 +78,11 @@ struct AcknowledgementsView: View {
         """
 
     var body: some View {
+        bodyContent.confirmExternalLinks(linkConfirmer)
+    }
+
+    @ViewBuilder
+    private var bodyContent: some View {
 #if os(iOS)
         NavigationStack {
             BuildAcknowledgements()
@@ -211,14 +216,7 @@ struct AcknowledgementsView: View {
 
 
     private func openProjectPage() {
-        openURL(Self.astronomyEngineURL) { accepted in
-            if !accepted {
-                InAppNotificationManager.shared.showToast(
-                    title: "Couldn't open the link.",
-                    type: .error
-                )
-            }
-        }
+        linkConfirmer.request(Self.astronomyEngineURL)
     }
 }
 

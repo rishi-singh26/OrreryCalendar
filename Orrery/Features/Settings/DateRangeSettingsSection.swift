@@ -32,15 +32,6 @@ struct DateRangeSettingsSection: View {
             .disabled(dataController.isComputing)
             .settingChangeFeedback(rangeYears)
             
-            if dataController.isComputing {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.regular)
-                    Text("Computing…")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            
             if let error = dataController.lastErrorMessage {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(error)
@@ -59,24 +50,8 @@ struct DateRangeSettingsSection: View {
         }
     }
     
-    /// Updates the cached range and, once that has finished successfully, tells the user.
-    /// The wait runs in its own task rather than being tied to this view, so the
-    /// notification still appears if Settings is dismissed while the range is computing.
     private func applyRange(toYears years: Int) {
-        guard let task = dataController.setRange(toYears: years) else { return }
-        let controller = dataController
-        Task { @MainActor in
-            await task.value
-            // On failure Settings already shows the error (with Retry); don't announce success.
-            guard controller.lastErrorMessage == nil else { return }
-            InAppNotificationManager.shared.showNotification(
-                title: nil,
-                message: "Planet positions are now cached\nfor ±\(years) years around today.",
-                type: .success,
-                timing: .extraLong,
-                autoDismiss: true
-            )
-        }
+        DateRangeUpdate.start(years: years, dataController: dataController)
     }
     
     private var rangeSelection: Binding<Int> {
@@ -94,5 +69,50 @@ struct DateRangeSettingsSection: View {
         let startYear = UTCDay.calendar.component(.year, from: dataController.startDate)
         let endYear = UTCDay.calendar.component(.year, from: dataController.endDate)
         return "±\(dataController.coveredYears) years (\(startYear)–\(endYear))"
+    }
+}
+
+/// Changes the cached range and reports progress and outcome through in-app notifications,
+/// like the manual update check: a "Computing…" notification that stays until the work
+/// finishes, then a success or error notification. The wait runs in its own task rather
+/// than being tied to a view, so it completes even if Settings is dismissed meanwhile.
+enum DateRangeUpdate {
+    static let computingMessage = "Computing…"
+    static let errorMessage = "Couldn't update the cached range. Please try again."
+    
+    static func successMessage(years: Int) -> String {
+        "Planet positions are now cached\nfor ±\(years) years around today."
+    }
+    
+    /// Returns the task that finishes once the notifications have been posted, or `nil`
+    /// if no change was started (already that range, or another change is running).
+    @discardableResult @MainActor
+    static func start(
+        years: Int,
+        dataController: DataController,
+        notifications: InAppNotificationManager = .shared
+    ) -> Task<Void, Never>? {
+        guard let task = dataController.setRange(toYears: years) else { return nil }
+        let computingID = notifications.showNotification(message: computingMessage, type: .info)
+        return Task { @MainActor in
+            await task.value
+            notifications.removeNotification(computingID)
+            // The error also stays inline in Settings, with Retry.
+            if dataController.lastErrorMessage != nil {
+                notifications.showNotification(
+                    message: errorMessage,
+                    type: .error,
+                    timing: .tenSeconds,
+                    autoDismiss: true
+                )
+            } else {
+                notifications.showNotification(
+                    message: successMessage(years: years),
+                    type: .success,
+                    timing: .extraLong,
+                    autoDismiss: true
+                )
+            }
+        }
     }
 }

@@ -113,22 +113,42 @@ struct PlanetDetailView: View {
                     
                     Spacer()
                     
-                    if showsShareButton {
-                        GlassButton(systemName: "square.and.arrow.up", size: 45) {
-                            share()
+                    // One capsule, like the controls bar's buttons.
+                    HStack(spacing: 20) {
+                        if showsShareButton {
+                            AppButton {
+                                share()
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.title2)
+                            }
+                            .disabled(!dataController.isReady)
+                            .help("Share This Planet")
+                            .accessibilityLabel("Share")
                         }
-                        .disabled(!dataController.isReady)
-                        .help("Share This Planet")
-                        .accessibilityLabel("Share")
+                        
+                        AppButton {
+                            resetTrigger += 1
+                        } label: {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.title2)
+                        }
+                        .help("Reset Position")
+                        .accessibilityLabel("Reset")
+                        
+                        AppButton {
+                            isPlaying.toggle()
+                        } label: {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.title2)
+                        }
+                        .accessibilityLabel(isPlaying ? "Pause" : "Play")
                     }
-                    
-                    GlassButton(systemName: "arrow.counterclockwise", size: 45) {
-                        resetTrigger += 1
-                    }
-                    
-                    GlassButton(systemName: isPlaying ? "pause.fill" : "play.fill", size: 45) {
-                        isPlaying.toggle()
-                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .glassOrSurface(glass: .interactive, in: .capsule)
                     
                     GlassButton(systemName: "xmark", size: 45) {
                         onClose()

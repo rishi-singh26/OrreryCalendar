@@ -5,12 +5,15 @@
 
 import SwiftUI
 
-/// The card beside the chart: both Moon discs and every planet's heliocentric position.
+/// The card beside the chart: both Moon discs and what each planet is doing in the
+/// sky — where to look for it, its light-travel distance and retrograde state, with
+/// the raw heliocentric numbers kept in each row's hover help.
 struct LargeScreenSidebar: View {
     let snapshot: DaySnapshot?
     let theme: ThemeColors
     let openPlanet: (Int) -> Void
-    
+
+    @Environment(DataController.self) private var dataController
     @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
@@ -70,40 +73,93 @@ struct LargeScreenSidebar: View {
     }
     
     private func positionsSection(_ snapshot: DaySnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            LargeScreenSectionLabel(text: "Heliocentric positions", theme: theme)
+        let report = SkyReport(
+            snapshot: snapshot,
+            previousSnapshot: dataController.snapshot(for: UTCDay.previousDay(before: snapshot.date))
+        )
+
+        return VStack(alignment: .leading, spacing: 2) {
+            LargeScreenSectionLabel(text: "In the sky", theme: theme)
                 .padding(.horizontal, 6)
-                .padding(.bottom, 8)
-            
+                .padding(.bottom, report.highlight == nil ? 8 : 2)
+
+            if let highlight = report.highlight {
+                Text(highlight)
+                    .font(.footnote)
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 8)
+            }
+
             ForEach(Array(PlanetConfig.all.enumerated()), id: \.element.name) { index, config in
                 if let value = snapshot.planetValue(named: config.name) {
-                    AppButton {
+                    planetRow(config: config, value: value, info: report.info(for: config.name)) {
                         openPlanet(index)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Circle()
-                                .fill(LargeScreenStyle.planetColor(config.name))
-                                .frame(width: 12, height: 12)
-                            Text(config.displayName)
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(theme.ink)
-                            Spacer()
-                            Text(String(format: "%.1f°", value.angleDeg))
-                                .font(.caption.monospaced())
-                                .foregroundStyle(theme.muted)
-                            Text(String(format: "%.2f AU", value.distanceAU))
-                                .font(.caption.monospaced())
-                                .foregroundStyle(theme.muted)
-                                .frame(minWidth: 62, alignment: .trailing)
-                        }
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 9)
-                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
+    }
+
+    private func planetRow(
+        config: PlanetConfig,
+        value: PlanetValue,
+        info: PlanetSkyInfo?,
+        open: @escaping () -> Void
+    ) -> some View {
+        let isEarth = config.name == SkyReport.earthName
+
+        return AppButton(action: open) {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(LargeScreenStyle.planetColor(config.name))
+                    .frame(width: 12, height: 12)
+                Text(config.displayName)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(theme.ink)
+                if info?.isRetrograde == true {
+                    Image(systemName: "arrow.uturn.backward.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .help("In retrograde: drifting backward against the stars")
+                }
+                Spacer()
+                if let info {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(info.visibility.label)
+                            .font(.caption)
+                            .foregroundStyle(theme.ink)
+                        Text(info.lightTimeText)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(theme.muted)
+                    }
+                } else {
+                    // Earth gets no sky info: you're standing on it.
+                    Text(isEarth ? "You are here" : String(format: "%.2f AU", value.distanceAU))
+                        .font(.caption)
+                        .foregroundStyle(theme.muted)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 9)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // The raw numbers the rows used to show, kept for the curious.
+        .help(
+            String(format: "Heliocentric longitude %.1f° · %.2f AU from the Sun", value.angleDeg, value.distanceAU)
+            + (info.map { String(format: " · %.2f AU from Earth", $0.distanceFromEarthAU) } ?? "")
+        )
+        .accessibilityLabel(config.displayName)
+        .accessibilityValue(accessibilityValue(isEarth: isEarth, info: info))
+    }
+
+    private func accessibilityValue(isEarth: Bool, info: PlanetSkyInfo?) -> String {
+        guard let info else { return isEarth ? "You are here" : "" }
+        var parts = [info.visibility.label, info.lightTimeAccessibilityText]
+        if info.isRetrograde { parts.append("in retrograde") }
+        return parts.joined(separator: ", ")
     }
 }
 
