@@ -69,7 +69,7 @@ struct ScrubTimelineView: View {
     /// `boundaryTickFrequency` — precomputed once (see performance note above) rather
     /// than checked per-tick with `Calendar`, and recomputed whenever `minDate`,
     /// `maxDate`, or `boundaryTickFrequency` changes.
-    @State private var boundaryIndices: Set<Int>
+    @State private var boundaryCache = BoundaryIndexCache()
     
     /// Bumped when scrolling steps `selectedDate` across a boundary tick — not on
     /// every day, and not on changes made elsewhere — `selectedDate` is a `Binding`
@@ -104,7 +104,6 @@ struct ScrubTimelineView: View {
         _scrollIndex = State(initialValue: safeIndex)
         _scrollPosition = State(initialValue: safeIndex)
         _animationRange = State(initialValue: safeIndex...safeIndex)
-        _boundaryIndices = State(initialValue: ScrubTimelineMath.boundaryIndices(minDate: minDate, maxDate: maxDate, frequency: .persisted))
     }
     
     /// Whole UTC days spanned by `minDate...maxDate`; the row holds `dayCount + 1`
@@ -118,11 +117,17 @@ struct ScrubTimelineView: View {
         tickWidth + tickHPadding * 2
     }
     
+    /// Boundary set for the current range/frequency, rebuilt only when one of them changes.
+    private var boundaryIndices: Set<Int> {
+        boundaryCache.indices(minDate: minDate, maxDate: maxDate, frequency: boundaryTickFrequency)
+    }
+    
     var body: some View {
+        let boundaryIndices = self.boundaryIndices
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(0...dayCount, id: \.self) { index in
-                    tickView(index)
+                    tickView(index, boundaryIndices: boundaryIndices)
                 }
             }
             .frame(height: tickHeight)
@@ -131,6 +136,7 @@ struct ScrubTimelineView: View {
             .scrollTargetLayout()
         }
         .scrollIndicators(.hidden)
+        .accessibilityIdentifier("Date timeline")
         .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
         .scrollPosition(id: $scrollPosition, anchor: .center)
         // Without the tick animation, a static marker at the viewport's center shows
@@ -174,16 +180,17 @@ struct ScrubTimelineView: View {
             guard scrollPhase != .idle else { return }
             let index = max(min(Int((newValue / tickSlotWidth).rounded()), dayCount), 0)
             let previousScrollIndex = scrollIndex
+            guard index != previousScrollIndex else { return }
             scrollIndex = index
             
-            let isGreater = scrollIndex > previousScrollIndex
-            let leadingBound = isGreater ? previousScrollIndex : scrollIndex
-            let trailingBound = !isGreater ? previousScrollIndex : scrollIndex
-            animationRange = leadingBound...trailingBound
+            // Only the animated fade reads `animationRange`; writing it otherwise
+            // would invalidate every tick on every scrolled day for nothing.
+            guard animatesTicks else { return }
+            animationRange = min(previousScrollIndex, index)...max(previousScrollIndex, index)
         }
         .onScrollPhaseChange { oldPhase, newPhase in
             scrollPhase = newPhase
-            animationRange = scrollIndex...scrollIndex
+            if animatesTicks { animationRange = scrollIndex...scrollIndex }
             
             // In some rare instances the view aligned target behaviour will not
             // center the item; this works it out.
@@ -212,9 +219,7 @@ struct ScrubTimelineView: View {
         .onChange(of: scrollIndex) { oldValue, newValue in
             // Only a user scroll may write back; see `ScrollPhase.isUserDriven`.
             guard scrollPhase.isUserDriven else { return }
-            Task {
-                applySelection(forIndex: newValue)
-            }
+            applySelection(forIndex: newValue)
         }
         .onChange(of: selectedDate) { oldValue, newValue in
             let newIndex = index(for: newValue)
@@ -222,23 +227,16 @@ struct ScrubTimelineView: View {
             updateScrollPosition(for: newValue)
         }
         .onChange(of: minDate) { oldValue, newValue in
-            boundaryIndices = computeBoundaryIndices()
             // Indices are offsets from `minDate`, so a new `minDate` shifts which tick
             // `selectedDate` sits on even though `selectedDate` itself hasn't changed.
             updateScrollPosition(for: selectedDate)
-        }
-        .onChange(of: maxDate) { oldValue, newValue in
-            boundaryIndices = computeBoundaryIndices()
-        }
-        .onChange(of: boundaryTickFrequency) { oldValue, newValue in
-            boundaryIndices = computeBoundaryIndices()
         }
         .hapticTick(hapticTick)
     }
     
     // Tick View
     @ViewBuilder
-    private func tickView(_ index: Int) -> some View {
+    private func tickView(_ index: Int, boundaryIndices: Set<Int>) -> some View {
         let isBoundary = boundaryIndices.contains(index)
         
         if animatesTicks {
@@ -290,7 +288,4 @@ struct ScrubTimelineView: View {
         ScrubTimelineMath.date(forIndex: index, minDate: minDate)
     }
     
-    private func computeBoundaryIndices() -> Set<Int> {
-        ScrubTimelineMath.boundaryIndices(minDate: minDate, maxDate: maxDate, frequency: boundaryTickFrequency)
-    }
 }
