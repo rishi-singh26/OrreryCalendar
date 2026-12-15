@@ -36,8 +36,6 @@ struct ExtendRangeToastPresenter {
             in: windowID,
             action: openSettings
         )
-        // The overlay is a separate window, so VoiceOver wouldn't otherwise mention it.
-        AccessibilityNotification.Announcement("\(Self.title). \(Self.message)").post()
     }
     
     /// Removes the toast once there's nothing left to suggest: the date moved away from

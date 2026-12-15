@@ -26,15 +26,6 @@ struct AboutView: View {
     /// Appearance setting itself.
     @AppStorage(AppStorageKeys.appearanceMode) private var appearanceMode: AppearanceMode = .system
 
-    private static let appStoreID = "6808097388"
-    private static let reviewURL = URL(string: "https://apps.apple.com/app/id\(appStoreID)?action=write-review")!
-    private static let feedbackURL = URL(string: "https://letterbird.co/orrery")!
-    static let privacyPolicyURL = URL(string: "https://orrery.rishisingh.in/privacy-policy.html")!
-    static let termsOfServiceURL = URL(string: "https://orrery.rishisingh.in/terms-of-service.html")!
-    static let sourceCodeURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI")!
-    static let licenseURL = URL(string: "https://github.com/rishi-singh26/OrreryCalendar-SwiftUI/blob/main/LICENSE")!
-    private static let websiteURL = URL(string: "https://orrery.rishisingh.in")!
-
     var body: some View {
 #if os(macOS)
         content
@@ -85,11 +76,11 @@ struct AboutView: View {
             }
 
             Section {
-                linkRow("Help & Feedback", systemImage: "text.bubble", url: Self.feedbackURL)
+                linkRow("Help & Feedback", systemImage: "text.bubble", url: AppLinks.feedbackURL)
                 row("Rate Us", systemImage: "star") {
                     requestReview()
                 }
-                linkRow("Write Review on App Store", systemImage: "quote.bubble", url: Self.reviewURL)
+                linkRow("Write Review on App Store", systemImage: "quote.bubble", url: AppLinks.reviewURL)
             }
 
             Section {
@@ -100,17 +91,17 @@ struct AboutView: View {
                     showAcknowledgements = true
 #endif
                 }
-                linkRow("Privacy Policy", systemImage: "lock.shield", url: Self.privacyPolicyURL)
-                linkRow("Terms of Service", systemImage: "list.bullet.rectangle.portrait", url: Self.termsOfServiceURL)
+                linkRow("Privacy Policy", systemImage: "lock.shield", url: AppLinks.privacyPolicyURL)
+                linkRow("Terms of Service", systemImage: "list.bullet.rectangle.portrait", url: AppLinks.termsOfServiceURL)
             }
 
             Section {
-                linkRow("Source Code - GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: Self.sourceCodeURL)
-                linkRow("MIT License", systemImage: "checkmark.seal.text.page", url: Self.licenseURL)
+                linkRow("Source Code - GitHub", systemImage: "chevron.left.forwardslash.chevron.right", url: AppLinks.sourceCodeURL)
+                linkRow("MIT License", systemImage: "checkmark.seal.text.page", url: AppLinks.licenseURL)
             }
 
             Section {
-                linkRow("orrery.rishisingh.in", systemImage: "network", url: Self.websiteURL)
+                linkRow("orrery.rishisingh.in", systemImage: "network", url: AppLinks.websiteURL)
                 Text("Orrery is lovingly developed in India. 🇮🇳")
                     .font(.caption)
             }
