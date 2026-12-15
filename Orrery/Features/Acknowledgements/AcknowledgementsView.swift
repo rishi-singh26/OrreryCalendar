@@ -120,7 +120,9 @@ struct AcknowledgementsView: View {
                     }
                 }
 
-                Text("Orrery’s [source code](\(AppLinks.sourceCodeURL.absoluteString)) is released under the [MIT License](\(AppLinks.licenseURL.absoluteString)). It builds on the work below, with thanks to the people who made it.")
+                // Built as a `String` first: an interpolation inside a `Text` literal can't be
+                // a Markdown link destination.
+                Text(.init("Orrery’s [source code](\(AppLinks.sourceCodeURL.absoluteString)) is released under the [MIT License](\(AppLinks.licenseURL.absoluteString)). It builds on the work below, with thanks to the people who made it."))
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
